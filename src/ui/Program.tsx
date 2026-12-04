@@ -1,6 +1,9 @@
 type ProgramProps = {
   source: string;
-  highlightLine?: number | null;
+  // The clause behind the selected step: first and last line (inclusive).
+  highlight?: { start: number; end: number } | null;
+  noun?: string;
+  file?: string;
 };
 
 const VAR = /^[A-Z][A-Za-z0-9_]*$/;
@@ -25,22 +28,24 @@ function Line({ text }: { text: string }) {
   );
 }
 
-export function Program({ source, highlightLine }: ProgramProps) {
+export function Program({ source, highlight, noun = "the will", file }: ProgramProps) {
+  const title = `${noun.charAt(0).toUpperCase()}${noun.slice(1)}, as Prolog`;
   const lines = source.replace(/\s+$/, "").split("\n");
   const clauses = lines.filter(l => /\.\s*$/.test(l) && !l.trimStart().startsWith("%")).length;
 
   return (
-    <section className="panel" aria-label="The will as a Prolog program">
+    <section className="panel" aria-label={title}>
       <div className="program-head">
         <p className="eyebrow" style={{ margin: 0 }}>
-          The will, as Prolog
+          {title}
         </p>
-        <span className="badge">{clauses} clauses · read-only</span>
+        <span className="badge">{file ? `${file} · ` : ""}{clauses} clauses · read-only</span>
       </div>
       <div className="program">
         {lines.map((line, i) => (
           <div
-            className={`pline${highlightLine === i + 1 ? " hl" : ""}`}
+            className={`pline${highlight && i + 1 >= highlight.start && i + 1 <= highlight.end ? " hl" : ""}`}
+            aria-current={highlight && i + 1 >= highlight.start && i + 1 <= highlight.end ? "true" : undefined}
             key={i}
             id={`line-${i + 1}`}
           >

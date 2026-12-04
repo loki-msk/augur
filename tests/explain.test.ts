@@ -6,7 +6,7 @@ import { parse } from "../src/engine/parser.js";
 import { solve } from "../src/engine/resolve.js";
 import { buildTree } from "../src/engine/trace.js";
 import type { TraceNode } from "../src/engine/trace.js";
-import { explainStep } from "../src/ui/explain.js";
+import { explainStep } from "../src/explanations/step.js";
 
 const estate = readFileSync(
   fileURLToPath(new URL("../fixtures/estate.pl", import.meta.url)),

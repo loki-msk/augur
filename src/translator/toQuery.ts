@@ -1,5 +1,8 @@
-﻿export type TranslateResult =
-  | { kind: "query"; text: string; source: "gemini" | "offline" }
+import { buildRequest, extractText, hostOf, modelsFor, validateBaseUrl } from "./providers.js";
+import type { ProviderConfig, ProviderId } from "./providers.js";
+
+export type TranslateResult =
+  | { kind: "query"; text: string; source: ProviderId | "offline" }
   | { kind: "refusal"; message: string }
   | { kind: "error"; message: string };
 
@@ -8,21 +11,43 @@ export const REFUSAL_MESSAGE =
 
 // The model writes one line. It never touches the solver, and its output is
 // shown to the user before anything runs.
-const DEFAULT_MODEL = "gemini-3.5-flash";
-const FALLBACK_MODEL = "gemini-3.6-flash";
 
-const SYSTEM_PROMPT = [
+const BASE_PROMPT = [
   "You translate one question about a Prolog program into a single Prolog query.",
   "Reply with ONLY the query: goals separated by commas, no trailing period,",
   "no explanation, no markdown, no code fences, no '?- ' prefix.",
   "Use only predicates that appear in the program.",
   "Variables start with an uppercase letter; atoms start with a lowercase letter.",
+].join(" ");
+
+const NO_QUERY_RULE =
+  "If the question cannot be answered with the program's predicates, reply with exactly NO_QUERY and nothing else. Never substitute a different question.";
+
+// What differs between programs: extra guidance for the model, the refusal
+// text, and the offline translations used when there is no key.
+export type Profile = {
+  hints: string[];
+  refusal: string;
+  prepared: (question: string) => string | null;
+  // Topics the program cannot answer. A question that matches is refused offline
+  // even if it names a person in the program, because answering a different
+  // question than the one asked would be worse than saying no.
+  outOfScope?: RegExp;
+};
+
+// The offline translation: a refusal for out-of-scope topics, otherwise the
+// prepared query, otherwise null.
+export function offlineQuery(profile: Profile, question: string): string | null {
+  if (profile.outOfScope?.test(question)) return null;
+  return profile.prepared(question);
+}
+
+const ESTATE_HINTS = [
   "If the question is about whether a named person inherits, use heir(name, Basis).",
   "If it asks who inherits, use heir(X, Basis).",
   "A person who is not in the program is still a valid question: use heir(name, Basis) and let the program answer.",
-  "If the question is not about Mary's estate, or cannot be answered with the program's predicates,",
-  "reply with exactly NO_QUERY and nothing else. Never substitute a different question.",
-].join(" ");
+  "If the question is not about Mary's estate, reply with exactly NO_QUERY.",
+];
 
 // Keeps the demo alive with no key: the four questions on the page resolve to
 // real queries. Anything else is declined (null).
@@ -45,6 +70,16 @@ export function preparedQuery(question: string): string | null {
   return null;
 }
 
+export const ESTATE_OUT_OF_SCOPE =
+  /\b(tax|taxes|taxed|pay|paid|owe|owes|how much|amount|worth|value|percent|percentage|cost|fee|fees|lawyer|probate|when|where|why did)\b|%|\$/i;
+
+export const ESTATE_PROFILE: Profile = {
+  outOfScope: ESTATE_OUT_OF_SCOPE,
+  hints: ESTATE_HINTS,
+  refusal: REFUSAL_MESSAGE,
+  prepared: preparedQuery,
+};
+
 function clean(raw: string): string {
   return raw
     .replace(/```[a-z]*/gi, "")
@@ -58,60 +93,73 @@ function clean(raw: string): string {
     .trim();
 }
 
+const REQUEST_TIMEOUT_MS = 20_000;
+const MAX_QUERY_CHARS = 500;
+
+function statusMessage(status: number, host: string): string {
+  if (status === 401 || status === 403) return `${host} rejected the key (status ${status})`;
+  if (status === 404) return `${host} does not know that model or endpoint (status 404). Check the model name.`;
+  if (status === 429) return `${host} is rate limiting this key (status 429)`;
+  if (status >= 500) return `${host} is unavailable right now (status ${status})`;
+  return `Translation failed with status ${status}`;
+}
+
 export async function translateToQuery(
   question: string,
-  apiKey: string | undefined,
-  programText?: string
+  // A bare string is a Gemini key, kept for existing callers.
+  auth: string | ProviderConfig | undefined,
+  programText?: string,
+  profile: Profile = ESTATE_PROFILE,
+  // Lets the caller cancel a request that is no longer wanted.
+  signal?: AbortSignal
 ): Promise<TranslateResult> {
   if (!question.trim()) {
     return { kind: "error", message: "Ask a question first" };
   }
-  if (!apiKey) {
-    const text = preparedQuery(question);
+  const config: ProviderConfig | undefined =
+    typeof auth === "string" ? { id: "gemini", apiKey: auth } : auth;
+  const usable =
+    config !== undefined &&
+    (config.id === "custom"
+      ? validateBaseUrl(config.baseUrl) === null
+      : config.apiKey.trim() !== "");
+  if (!config || !usable) {
+    const text = offlineQuery(profile, question);
     return text === null
-      ? { kind: "refusal", message: REFUSAL_MESSAGE }
+      ? { kind: "refusal", message: profile.refusal }
       : { kind: "query", text, source: "offline" };
   }
 
-  const preferred = (import.meta.env.VITE_GEMINI_MODEL as string | undefined) || DEFAULT_MODEL;
-  const models = preferred === FALLBACK_MODEL ? [preferred] : [preferred, FALLBACK_MODEL];
-
-  const system = programText ? `${SYSTEM_PROMPT}\n\nProgram:\n${programText}` : SYSTEM_PROMPT;
+  const models = modelsFor(config, import.meta.env.VITE_GEMINI_MODEL as string | undefined);
+  const prompt = [BASE_PROMPT, ...profile.hints, NO_QUERY_RULE].join(" ");
+  const system = programText ? `${prompt}\n\nProgram:\n${programText}` : prompt;
 
   let lastStatus = 0;
   for (const model of models) {
-    const endpoint =
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=` +
-      encodeURIComponent(apiKey);
+    const { url, init } = buildRequest(config, model, system, question);
 
     let response: Response;
+    const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
     try {
-      response = await fetch(endpoint, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: system }] },
-          contents: [{ role: "user", parts: [{ text: question }] }],
-          generationConfig: {
-            temperature: 0,
-            maxOutputTokens: 300,
-            // Translation is not a reasoning task. Without this, the model
-            // spends the whole token budget thinking and returns nothing.
-            thinkingConfig: { thinkingBudget: 0 },
-          },
-        }),
+      response = await fetch(url, {
+        ...init,
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       });
-    } catch (err) {
+    } catch {
+      // The browser error text is not shown: it can be unhelpful, and nothing in it is needed.
+      if (signal?.aborted) return { kind: "error", message: "Translation was cancelled" };
       return {
         kind: "error",
-        message: `Network error: ${err instanceof Error ? err.message : String(err)}`,
+        message: timeout.aborted
+          ? `${hostOf(config)} did not answer within ${REQUEST_TIMEOUT_MS / 1000} seconds`
+          : `Network error: could not reach ${hostOf(config)}`,
       };
     }
 
     lastStatus = response.status;
     // Only a capacity or server error is worth retrying on another model.
     if (!response.ok && response.status < 500 && response.status !== 429) {
-      return { kind: "error", message: `Translation failed with status ${response.status}` };
+      return { kind: "error", message: statusMessage(response.status, hostOf(config)) };
     }
     if (!response.ok) continue;
 
@@ -122,20 +170,16 @@ export async function translateToQuery(
       return { kind: "error", message: "Translation response was not valid JSON" };
     }
 
-    const parts = (
-      data as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      }
-    ).candidates?.[0]?.content?.parts;
-    const raw = parts?.map(p => p.text ?? "").join("") ?? "";
-    const text = clean(raw);
-
+    const text = clean(extractText(config.id, data));
     if (text === "") {
       return { kind: "error", message: "Translation returned an empty query" };
     }
-    if (/\bno_query\b/i.test(text)) return { kind: "refusal", message: REFUSAL_MESSAGE };
-    return { kind: "query", text, source: "gemini" };
+    if (text.length > MAX_QUERY_CHARS) {
+      return { kind: "error", message: "Translation returned an unexpectedly long query" };
+    }
+    if (/\bno_query\b/i.test(text)) return { kind: "refusal", message: profile.refusal };
+    return { kind: "query", text, source: config.id };
   }
 
-  return { kind: "error", message: `Translation failed with status ${lastStatus}` };
+  return { kind: "error", message: statusMessage(lastStatus, hostOf(config)) };
 }

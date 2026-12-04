@@ -6,6 +6,8 @@ type AnswerProps = {
   predicate: string | null;
   onPrev: () => void;
   onNext: () => void;
+  // The solution cap ended the search, so more proofs may exist.
+  more?: boolean;
 };
 
 function titleCase(value: string): string {
@@ -23,13 +25,17 @@ function describe(solution: Solution, predicate: string | null): string {
     }
     return `${titleCase(b.X)} inherits on the ground ${b.Basis.replace(/_/g, " ")}.`;
   }
+  if (predicate === "eligible" && b.Why !== undefined) {
+    const who = b.H !== undefined ? titleCase(b.H) : "The household";
+    return `${who} is eligible under the ${b.Why.replace(/_/g, " ")}.`;
+  }
   const entries = Object.entries(b);
   if (entries.length === 0) return "The query holds.";
   return entries.map(([key, value]) => `${key} = ${value}`).join(", ");
 }
 
 // Presentational only: stepping changes `index` in the parent and never re-runs the solver.
-export function Answer({ solutions, index, predicate, onPrev, onNext }: AnswerProps) {
+export function Answer({ solutions, index, predicate, onPrev, onNext, more }: AnswerProps) {
   const current = solutions[index];
   if (current === undefined) {
     return <p className="answer-sub">No answer found.</p>;
@@ -43,7 +49,7 @@ export function Answer({ solutions, index, predicate, onPrev, onNext }: AnswerPr
       </div>
       <h2 className="answer-line">{describe(current, predicate)}</h2>
       <p className="answer-sub">
-        Derived by the solver. {solutions.length === 1 ? "One proof exists." : `${solutions.length} proofs exist.`}
+        Derived by the solver. {more ? `${solutions.length} proofs found; the cap stopped the search, so more may exist.` : solutions.length === 1 ? "One proof exists." : `${solutions.length} proofs exist.`}
       </p>
       {solutions.length > 1 && (
         <div className="stepper">
