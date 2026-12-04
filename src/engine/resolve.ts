@@ -1,15 +1,51 @@
-﻿import type { Clause, Solution, Step, Substitution, Term } from "./terms.js";
+import type { Clause, Solution, Step, Substitution, Term } from "./terms.js";
 import { applySubst, termToString } from "./terms.js";
 import { unify } from "./unify.js";
 
+// Three distinct outcomes, never conflated:
+//   solutions, non-empty   success. `truncated` means the maxSolutions cap ended
+//                          the search while alternatives remained.
+//   solutions, empty       logical failure: the search finished and found nothing.
+//   limit                  incomplete: maxSteps was reached before a conclusion.
+//                          Solutions found before that point are kept, but they
+//                          are not a complete answer.
 export type SolveResult =
-  | { kind: "solutions"; solutions: Solution[]; failureTrace?: Step[] }
-  | { kind: "limit"; stepsUsed: number };
+  | {
+      kind: "solutions";
+      solutions: Solution[];
+      truncated?: boolean;
+      // Only when there are no solutions: the longest dead end, and up to
+      // MAX_DEAD_ENDS dead ends in the order the search reached them.
+      failureTrace?: Step[];
+      deadEnds?: Step[][];
+      // Every clause tried against a top-level query goal, in order: matches and
+      // head mismatches. Lists clauses that never appear on a dead-end path.
+      topAttempts?: Step[];
+      deadEndsTruncated?: boolean;
+    }
+  | { kind: "limit"; stepsUsed: number; solutions: Solution[] };
 
-type Goal = { term: Term; depth: number };
+export const MAX_DEAD_ENDS = 50;
+const MAX_TOP_ATTEMPTS = 200;
+
+type Goal = { term: Term; depth: number; parent: number | null };
+
+// The steps taken so far form a persistent linked list, so extending a path is
+// O(1) instead of copying every earlier step.
+type Path = { step: Step; prev: Path | null; len: number } | null;
 
 // One alternative state of the search. Frames are immutable once pushed.
-type Frame = { goals: Goal[]; subst: Substitution; steps: Step[] };
+type Frame = { goals: Goal[]; subst: Substitution; path: Path };
+
+function extend(path: Path, step: Step): Path {
+  return { step, prev: path, len: (path?.len ?? 0) + 1 };
+}
+
+function materialize(path: Path): Step[] {
+  const out: Step[] = [];
+  for (let p = path; p !== null; p = p.prev) out.push(p.step);
+  return out.reverse();
+}
 
 const COMPARISONS: Record<string, (a: number, b: number) => boolean> = {
   "<": (a, b) => a < b,
@@ -71,14 +107,40 @@ export function solve(
 
   const solutions: Solution[] = [];
   let steps = 0;
+  let nextStepId = 0;
+  const mk = (
+    goal: Goal,
+    term: Term,
+    clause: Clause | null,
+    result: Step["result"]
+  ): Step => ({
+    id: nextStepId++,
+    parent: goal.parent,
+    depth: goal.depth,
+    goal: term,
+    clause,
+    result,
+  });
+
   // The longest dead end seen, kept so a failed query can still show its proof attempt.
-  let failureTrace: Step[] = [];
+  let longest: Path = null;
+  const deadEnds: Path[] = [];
+  let deadEndsTruncated = false;
+  const topAttempts: Step[] = [];
+  const noteTop = (step: Step) => {
+    if (step.parent === null && topAttempts.length < MAX_TOP_ATTEMPTS) topAttempts.push(step);
+  };
+  const noteDeadEnd = (path: Path) => {
+    if ((path?.len ?? 0) > (longest?.len ?? 0)) longest = path;
+    if (deadEnds.length < MAX_DEAD_ENDS) deadEnds.push(path);
+    else deadEndsTruncated = true;
+  };
 
   const stack: Frame[] = [
     {
-      goals: query.map(term => ({ term, depth: 0 })),
+      goals: query.map(term => ({ term, depth: 0, parent: null })),
       subst: new Map(),
-      steps: [],
+      path: null,
     },
   ];
 
@@ -91,9 +153,15 @@ export function solve(
       for (const [name, v] of queryVars) {
         bindings[name] = termToString(applySubst(v, frame.subst));
       }
-      solutions.push({ bindings, steps: frame.steps });
+      solutions.push({
+        bindings,
+        proved: query.map(g => applySubst(g, frame.subst)),
+        steps: materialize(frame.path),
+      });
       if (solutions.length >= opts.maxSolutions) {
-        return { kind: "solutions", solutions };
+        return stack.length > 0
+          ? { kind: "solutions", solutions, truncated: true }
+          : { kind: "solutions", solutions };
       }
       continue;
     }
@@ -106,7 +174,7 @@ export function solve(
       const isEq = goal.name === "=";
       const cmp = COMPARISONS[goal.name];
       if (isEq || cmp) {
-        if (steps >= opts.maxSteps) return { kind: "limit", stepsUsed: steps };
+        if (steps >= opts.maxSteps) return { kind: "limit", stepsUsed: steps, solutions };
         steps++;
         let next: Substitution | null = null;
         if (isEq) {
@@ -121,17 +189,10 @@ export function solve(
           stack.push({
             goals: rest,
             subst: next,
-            steps: [
-              ...frame.steps,
-              { depth: current.depth, goal, clause: null, result: "builtin" },
-            ],
+            path: extend(frame.path, mk(current, goal, null, "builtin")),
           });
         } else {
-          const trace = [
-            ...frame.steps,
-            { depth: current.depth, goal, clause: null, result: "fail" as const },
-          ];
-          if (trace.length > failureTrace.length) failureTrace = trace;
+          noteDeadEnd(extend(frame.path, mk(current, goal, null, "fail")));
         }
         continue;
       }
@@ -143,40 +204,35 @@ export function solve(
 
     // Failures seen so far. Each child keeps the failures that happened before
     // the clause it matched, so the trace shows this branch's real attempts.
-    const failSteps: Step[] = [];
+    let failPath: Path = frame.path;
     const children: Frame[] = [];
 
     for (const clause of program) {
       const cf = functorOf(clause.head);
       if (cf === null || cf.name !== f.name || cf.arity !== f.arity) continue;
-
-      if (steps >= opts.maxSteps) return { kind: "limit", stepsUsed: steps };
+      if (steps >= opts.maxSteps) return { kind: "limit", stepsUsed: steps, solutions };
       steps++;
-
       const renamed = renameClause(clause);
       const next = unify(goal, renamed.head, frame.subst);
       if (next === null) {
-        failSteps.push({ depth: current.depth, goal, clause, result: "fail" });
+        const failed = mk(current, goal, clause, "fail");
+        noteTop(failed);
+        failPath = extend(failPath, failed);
         continue;
       }
+      const matched = mk(current, goal, clause, "match");
+      noteTop(matched);
       children.push({
         goals: [
-          ...renamed.body.map(term => ({ term, depth: current.depth + 1 })),
+          ...renamed.body.map(term => ({ term, depth: current.depth + 1, parent: matched.id })),
           ...rest,
         ],
         subst: next,
-        steps: [
-          ...frame.steps,
-          ...failSteps,
-          { depth: current.depth, goal, clause, result: "match" },
-        ],
+        path: extend(failPath, matched),
       });
     }
 
-    if (children.length === 0) {
-      const trace = [...frame.steps, ...failSteps];
-      if (trace.length > failureTrace.length) failureTrace = trace;
-    }
+    if (children.length === 0) noteDeadEnd(failPath);
 
     // Push in reverse so the first clause is popped first (req 3.1).
     for (let i = children.length - 1; i >= 0; i--) {
@@ -184,7 +240,13 @@ export function solve(
     }
   }
 
-  return solutions.length === 0
-    ? { kind: "solutions", solutions, failureTrace }
-    : { kind: "solutions", solutions };
+  if (solutions.length > 0) return { kind: "solutions", solutions };
+  return {
+    kind: "solutions",
+    solutions,
+    failureTrace: materialize(longest),
+    deadEnds: deadEnds.map(materialize),
+    topAttempts,
+    ...(deadEndsTruncated ? { deadEndsTruncated } : {}),
+  };
 }

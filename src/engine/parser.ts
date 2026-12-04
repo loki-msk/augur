@@ -1,4 +1,4 @@
-﻿import type { Token } from "./lexer.js";
+import type { Token } from "./lexer.js";
 import type { Term, Clause } from "./terms.js";
 
 export type ParseResult = {
@@ -152,7 +152,7 @@ export function parse(tokens: Token[]): ParseResult {
         return null;
       }
 
-      return { head, body, source: { text: tokensText(startPos, pos), line: sourceLine } };
+      return { head, body, source: { text: tokensText(startPos, pos), line: sourceLine, endLine: tokens[pos - 1].line } };
     }
 
     // Fact
@@ -165,7 +165,7 @@ export function parse(tokens: Token[]): ParseResult {
       return null;
     }
 
-    return { head, body: [], source: { text: tokensText(startPos, pos), line: sourceLine } };
+    return { head, body: [], source: { text: tokensText(startPos, pos), line: sourceLine, endLine: tokens[pos - 1].line } };
   }
 
   while (peek().kind !== "eof") {

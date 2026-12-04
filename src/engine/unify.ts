@@ -1,5 +1,5 @@
-﻿import type { Term, Substitution } from "./terms.js";
-import { walkTerm } from "./terms.js";
+import type { Term, Substitution } from "./terms.js";
+import { extendSubst, walkTerm } from "./terms.js";
 
 export function unify(a: Term, b: Term, subst: Substitution): Substitution | null {
   const walkedA = walkTerm(a, subst);
@@ -15,9 +15,7 @@ export function unify(a: Term, b: Term, subst: Substitution): Substitution | nul
     if (occursCheck(walkedA.id, walkedB, subst)) {
       return null;
     }
-    const newSubst = new Map(subst);
-    newSubst.set(walkedA.id, walkedB);
-    return newSubst;
+    return extendSubst(subst, walkedA.id, walkedB);
   }
 
   // Bind variable B
@@ -25,9 +23,7 @@ export function unify(a: Term, b: Term, subst: Substitution): Substitution | nul
     if (occursCheck(walkedB.id, walkedA, subst)) {
       return null;
     }
-    const newSubst = new Map(subst);
-    newSubst.set(walkedB.id, walkedA);
-    return newSubst;
+    return extendSubst(subst, walkedB.id, walkedA);
   }
 
   // Both atoms

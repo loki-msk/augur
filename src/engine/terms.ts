@@ -1,4 +1,4 @@
-﻿// Core type definitions for the Prolog engine
+// Core type definitions for the Prolog engine
 
 export type Term =
   | { kind: "atom"; name: string }
@@ -9,12 +9,17 @@ export type Term =
 export type Clause = {
   head: Term;
   body: Term[];
-  source: { text: string; line: number };
+  // endLine is the line of the closing ".", so a multi-line rule can be highlighted whole.
+  source: { text: string; line: number; endLine?: number };
 };
 
 export type Substitution = Map<number, Term>;
 
 export type Step = {
+  // Unique within one solve() call, assigned in creation order (deterministic).
+  id: number;
+  // The step whose clause body contained this goal. null for top-level query goals.
+  parent: number | null;
   depth: number;
   goal: Term;
   clause: Clause | null;
@@ -23,6 +28,8 @@ export type Step = {
 
 export type Solution = {
   bindings: Record<string, string>;
+  // The query goals with this solution's bindings applied.
+  proved: Term[];
   steps: Step[];
 };
 
@@ -44,17 +51,68 @@ export function makeCompound(name: string, args: Term[]): Term {
   return { kind: "compound", name, args };
 }
 
-// walkTerm: dereference a variable chain without recursing into compound arguments
-export function walkTerm(term: Term, subst: Substitution): Term {
-  if (term.kind === "var") {
-    const binding = subst.get(term.id);
-    if (binding !== undefined) {
-      return walkTerm(binding, subst);
-    }
+// A substitution that adds bindings without copying earlier ones. Extending is
+// O(1). Lookups walk a chain of layers that is flattened once it is longer than\n// max(32, sqrt(total bindings)), which keeps both lookup time and memory\n// roughly O(n * sqrt(n)) for n bindings.
+// Layers are never mutated after they are returned, so an older substitution is
+// unaffected by anything built on top of it.
+const MAX_LAYERS = 32;
+class Layer extends Map<number, Term> {
+  readonly parent: Layer | null;
+  readonly depth: number;
+  // Total bindings visible from this layer (own + ancestors).
+  total: number;
+  constructor(parent: Layer | null, total: number) {
+    super();
+    this.parent = parent;
+    this.depth = parent === null ? 0 : parent.depth + 1;
+    this.total = total;
   }
-  return term;
+  override get(id: number): Term | undefined {
+    for (let l: Layer | null = this; l !== null; l = l.parent) {
+      const v = Map.prototype.get.call(l, id) as Term | undefined;
+      if (v !== undefined) return v;
+    }
+    return undefined;
+  }
+  override has(id: number): boolean {
+    return this.get(id) !== undefined;
+  }
 }
 
+// Returns a new substitution that equals `subst` plus id -> term. `subst` is not modified.
+export function extendSubst(subst: Substitution, id: number, term: Term): Substitution {
+  let parent: Layer;
+  if (subst instanceof Layer && subst.depth < Math.max(MAX_LAYERS, Math.sqrt(subst.total))) {
+    parent = subst;
+  } else {
+    // Start a fresh root holding every binding of `subst`.
+    parent = new Layer(null, 0);
+    if (subst instanceof Layer) {
+      const chain: Layer[] = [];
+      for (let l: Layer | null = subst; l !== null; l = l.parent) chain.push(l);
+      for (let i = chain.length - 1; i >= 0; i--) {
+        for (const [k, v] of chain[i].entries()) Map.prototype.set.call(parent, k, v);
+      }
+    } else {
+      for (const [k, v] of subst) Map.prototype.set.call(parent, k, v);
+    }
+    parent.total = parent.size;
+  }
+  const next = new Layer(parent, parent.total + 1);
+  Map.prototype.set.call(next, id, term);
+  return next;
+}
+
+// walkTerm: dereference a variable chain without recursing into compound arguments
+export function walkTerm(term: Term, subst: Substitution): Term {
+  let current = term;
+  while (current.kind === "var") {
+    const binding = subst.get(current.id);
+    if (binding === undefined) break;
+    current = binding;
+  }
+  return current;
+}
 // applySubst: fully substitute all variables, producing a ground-or-partial term
 export function applySubst(term: Term, subst: Substitution): Term {
   const walked = walkTerm(term, subst);
@@ -72,6 +130,7 @@ export function applySubst(term: Term, subst: Substitution): Term {
 
 // displayTerm: like termToString, but keeps the variable's written name and
 // drops the internal id, so a proof reads like its source.
+const INFIX = new Set(["=", "<", ">", "=<", ">="]);
 export function displayTerm(term: Term): string {
   switch (term.kind) {
     case "atom":
@@ -81,6 +140,9 @@ export function displayTerm(term: Term): string {
     case "var":
       return term.name;
     case "compound":
+      if (term.args.length === 2 && INFIX.has(term.name)) {
+        return `${displayTerm(term.args[0])} ${term.name} ${displayTerm(term.args[1])}`;
+      }
       return term.args.length === 0
         ? term.name
         : `${term.name}(${term.args.map(displayTerm).join(", ")})`;
