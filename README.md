@@ -7,7 +7,7 @@ AUGUR puts a plain-English front door on that idea, and keeps the part that made
 
 **AI translates. Logic decides. You inspect the proof.**
 
-[Live demo](https://loki-msk.github.io/augur/) | Kiroween 2026, Resurrection | [How Kiro was used](KIRO.md) | [Demo script](docs/DEMO_SCRIPT.md)
+[Live demo](https://loki-msk.github.io/augur/) | Kiroween 2026, Resurrection | [How Kiro was used](KIRO.md)
 
 ![AUGUR showing Emma's proof: the decision summary, the selected parent(susan, C) node, and line 8 of the will highlighted](docs/proof.png)
 

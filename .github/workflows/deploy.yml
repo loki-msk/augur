@@ -25,7 +25,7 @@ jobs:
       - run: npm test
       - run: npm run build
       - name: Fail if a key is in the bundle
-        run: '! grep -rEq "AIza[0-9A-Za-z_-]{30,}|sk-[A-Za-z0-9]{20,}|sk-ant-" dist'
+        run: '! grep -rEq "AIza[0-9A-Za-z_-]{30,}|sk-[A-Za-z0-9]{20,}|sk-ant-|AQ\.[A-Za-z0-9_-]{30,}" dist'
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

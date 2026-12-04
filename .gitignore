@@ -9,3 +9,8 @@ dist/
 scripts/
 .vitest/
 .shots/
+
+# Local-only notes and screenshots
+docs/DEMO_SCRIPT.md
+docs/UI_REDESIGN_PLAN.md
+docs/noah.png
