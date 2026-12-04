@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Property gate on engine edits",
+      "description": "Runs the unification and resolution property suite whenever a file under src/engine changes. A unifier can typecheck and still be unsound.",
+      "trigger": "PostFileSave",
+      "matcher": "src[\\\\/]engine[\\\\/].*\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "npx vitest run tests/properties",
+        "timeout": 180
+      }
+    }
+  ]
+}

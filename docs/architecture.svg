@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="460" viewBox="0 0 1200 460" role="img" aria-labelledby="t d">
+  <title id="t">The model proposes. The solver proves.</title>
+  <desc id="d">A question goes to a model that writes one query. The user approves the query. A deterministic engine with no network, clock or randomness produces the answer and proof. The model never sees the answer.</desc>
+  <defs>
+    <marker id="gold" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#d9a94c"/>
+    </marker>
+    <marker id="mute" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#9b9284"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="460" fill="#0b0a09"/>
+  <text x="600" y="52" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="26" letter-spacing="3" fill="#eae3d5">THE MODEL PROPOSES. THE SOLVER PROVES.</text>
+
+  <g font-family="ui-monospace, Menlo, Consolas, 'Courier New', monospace" text-anchor="middle">
+    <!-- trust boundary around the engine -->
+    <rect x="722" y="114" width="216" height="154" rx="10" fill="none" stroke="#d9a94c" stroke-width="1.5" stroke-dasharray="7 5"/>
+    <text x="830" y="100" font-size="12" letter-spacing="1" fill="#d9a94c">TRUST BOUNDARY: no network, no clock, no randomness</text>
+
+    <!-- 1 question -->
+    <rect x="50" y="134" width="180" height="114" rx="8" fill="#14120f" stroke="#3a352c"/>
+    <text x="140" y="166" font-size="15" font-weight="700" letter-spacing="2" fill="#d9a94c">QUESTION</text>
+    <text x="140" y="204" font-size="13" fill="#eae3d5">plain English</text>
+
+    <!-- 2 model -->
+    <rect x="280" y="134" width="180" height="114" rx="8" fill="#14120f" stroke="#3a352c"/>
+    <text x="370" y="166" font-size="15" font-weight="700" letter-spacing="2" fill="#d9a94c">MODEL</text>
+    <text x="370" y="200" font-size="13" fill="#eae3d5">one query,</text>
+    <text x="370" y="220" font-size="13" fill="#9b9284">temperature 0</text>
+
+    <!-- 3 query -->
+    <rect x="510" y="134" width="180" height="114" rx="8" fill="#14120f" stroke="#3a352c"/>
+    <text x="600" y="166" font-size="15" font-weight="700" letter-spacing="2" fill="#d9a94c">QUERY</text>
+    <text x="600" y="200" font-size="13" fill="#eae3d5">you approve it,</text>
+    <text x="600" y="220" font-size="13" fill="#9b9284">nothing has run</text>
+
+    <!-- 4 engine -->
+    <rect x="740" y="134" width="180" height="114" rx="8" fill="#14120f" stroke="#d9a94c"/>
+    <text x="830" y="160" font-size="15" font-weight="700" letter-spacing="2" fill="#d9a94c">DETERMINISTIC</text>
+    <text x="830" y="180" font-size="15" font-weight="700" letter-spacing="2" fill="#d9a94c">ENGINE</text>
+    <text x="830" y="216" font-size="13" fill="#eae3d5">unify, resolve, trace</text>
+
+    <!-- 5 answer -->
+    <rect x="970" y="134" width="180" height="114" rx="8" fill="#14120f" stroke="#3a352c"/>
+    <text x="1060" y="160" font-size="15" font-weight="700" letter-spacing="2" fill="#d9a94c">ANSWER + PROOF</text>
+    <text x="1060" y="200" font-size="13" fill="#eae3d5">every clause,</text>
+    <text x="1060" y="220" font-size="13" fill="#9b9284">every failed branch</text>
+  </g>
+
+  <!-- gold arrows -->
+  <g stroke="#d9a94c" stroke-width="2.5" fill="none">
+    <line x1="232" y1="191" x2="276" y2="191" marker-end="url(#gold)"/>
+    <line x1="462" y1="191" x2="506" y2="191" marker-end="url(#gold)"/>
+    <line x1="692" y1="191" x2="736" y2="191" marker-end="url(#gold)"/>
+    <line x1="922" y1="191" x2="966" y2="191" marker-end="url(#gold)"/>
+  </g>
+
+  <!-- the model never sees the answer -->
+  <path d="M370 250 V336 H1060 V252" fill="none" stroke="#9b9284" stroke-width="2" stroke-dasharray="8 6" marker-end="url(#mute)"/>
+  <circle cx="715" cy="336" r="17" fill="#0b0a09"/>
+  <g stroke="#e0776b" stroke-width="4.5" stroke-linecap="round">
+    <line x1="705" y1="326" x2="725" y2="346"/>
+    <line x1="725" y1="326" x2="705" y2="346"/>
+  </g>
+  <text x="715" y="384" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, 'Courier New', monospace" font-size="14" fill="#e0776b">the model never sees the answer</text>
+</svg>
