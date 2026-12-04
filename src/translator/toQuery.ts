@@ -201,7 +201,13 @@ export async function translateToQuery(
       return { kind: "error", message: "Translation response was not valid JSON" };
     }
 
-    const text = clean(extractText(config.id, data));
+    let raw: string;
+    try {
+      raw = extractText(config.id, data);
+    } catch {
+      return { kind: "error", message: "Translation response had an unexpected shape" };
+    }
+    const text = clean(raw);
     if (text === "") {
       return { kind: "error", message: "Translation returned an empty query" };
     }

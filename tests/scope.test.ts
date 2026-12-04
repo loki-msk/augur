@@ -65,9 +65,9 @@ describe("provider hardening", () => {
     expect(r.url).toContain("models/a%2Fb%3Fc%3Dd:generateContent");
   });
 
-  it("rejects credentials in a custom endpoint and accepts IPv6 localhost", () => {
+  it("rejects credentials in a custom endpoint and IPv6 localhost (the CSP cannot allow it)", () => {
     expect(validateBaseUrl("https://user:pw@example.com/v1")).not.toBeNull();
-    expect(validateBaseUrl("http://[::1]:11434/v1")).toBeNull();
+    expect(validateBaseUrl("http://[::1]:11434/v1")).not.toBeNull();
   });
 
   it("never puts the key in an error message", async () => {

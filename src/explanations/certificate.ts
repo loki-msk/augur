@@ -92,6 +92,15 @@ function oneLine(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
+// The question is free text from the user. Escape what Markdown or HTML would act on.
+function escapeInline(text: string): string {
+  return oneLine(text)
+    .replace(/[\\`*_[\]]/g, m => `\\${m}`)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
 function section(title: string, reasons: Reason[]): string[] {
   return reasons.length === 0 ? [] : [`#### ${title}`, "", ...reasonLines(reasons), ""];
 }
@@ -124,7 +133,7 @@ export function buildCertificate(input: CertificateInput, digest: string): strin
   lines.push("# AUGUR proof certificate", "");
   lines.push(`**Verdict: ${verdict}**`, "");
   lines.push("## Question and translation", "");
-  lines.push(`- Original question: ${oneLine(input.question) || "(none)"}`);
+  lines.push(`- Original question: ${escapeInline(input.question) || "(none)"}`);
   lines.push(`- Translation mode: ${input.translation}`);
   lines.push(`- Approved logical query: ${code(input.query)}`);
   lines.push(

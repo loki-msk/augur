@@ -114,7 +114,7 @@ Each program lists what it can answer, what it cannot, and the predicates a quer
 ## How Kiro built and hardened AUGUR
 AUGUR was built in **Kiro IDE** with specs, steering, a hook and a custom agent, all kept in `.kiro/`. The full account is in [KIRO.md](KIRO.md). The short version:
 
-- **Spec first.** `.kiro/specs/prolog-engine/requirements.md` has 36 numbered EARS requirements and four correctness targets written as properties. Kiro produced `design.md` and a 14-task plan from it, and tasks ran one at a time with a typecheck and test run after each.
+- **Spec first.** `.kiro/specs/prolog-engine/requirements.md` has 44 numbered EARS requirements and four correctness targets written as properties. Kiro produced `design.md` and a 14-task plan from it, and tasks ran one at a time with a typecheck and test run after each.
   - *Caught:* requirement 3.5 (restore the substitution before looking for the next solution). Without it the third heir would have been wrong or missing.
   - *Caught:* requirement 4.3 (a failed branch stays in the trace). The first build returned nothing for `heir(noah, Basis)` and drew an empty page. That broke the spec, and the Noah query is now a regression test: no solutions, a 12-step trace, the failed `parent(susan, noah)` attempt present.
   - *Contained:* when the resolver tests showed the parser had no infix operators, the fix stayed inside `parser.ts` because the interfaces were already fixed.
@@ -164,7 +164,7 @@ fixtures/          estate.pl, benefits.pl, estate.cases.json
 - **Limits:** `maxSteps` bounds the number of resolution steps, not memory or time per step. The solver runs on the main thread. The bundled programs finish in a few milliseconds. A Web Worker was evaluated and not added; see [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Testing
-194 tests in 19 files, run with Vitest and fast-check.
+207 tests in 20 files, run with Vitest and fast-check.
 
 - **Properties:** unification, resolution, and the persistent substitution against a plain `Map` model; step ids and parent links on generated queries.
 - **Golden and regression:** `estate.cases.json`; Noah's 12-step failure trace; benefits expected solutions; Cleo and Dev summaries including the `5200 =< 4200` comparison.
@@ -191,8 +191,8 @@ To let a model translate any question, open **Live AI translation** (**Set up**,
 
 The default model names are taken from `src/translator/providers.ts`. Provider model names change; set your own in the model field if one is rejected (the error says "Check the model name"). For Gemini, an unknown model name (HTTP 404) retries once on the fallback model.
 
-- The key is held in `sessionStorage` for that tab and is gone when the tab closes. **Clear** removes it sooner.
-- It is sent only to the provider's host, shown in the box. Gemini receives it in the `x-goog-api-key` header. A custom endpoint must be https (http only for localhost).
+- The key is held in `sessionStorage` for that tab and is gone when the tab closes. **Remove key** removes it sooner.
+- It is sent only to the provider's host, shown in the box. Gemini receives it in the `x-goog-api-key` header. A custom endpoint must be https (http only for localhost and 127.0.0.1).
 - Requests time out after 20 seconds and can be cancelled.
 - The deployed demo ships no key. Use a throwaway key with a spending limit.
 

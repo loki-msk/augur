@@ -83,7 +83,7 @@ export function validateBaseUrl(raw: string | undefined): string | null {
     return "Enter a full URL, such as https://openrouter.ai/api/v1";
   }
   const local =
-    url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]";
+    url.hostname === "localhost" || url.hostname === "127.0.0.1";
   if (url.username !== "" || url.password !== "") {
     return "Do not put credentials in the URL. Use the key field.";
   }

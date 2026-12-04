@@ -23,7 +23,7 @@ export default defineConfig({
               "style-src 'self'",
               "img-src 'self' data:",
               // Custom OpenAI-compatible endpoints need any https host, or localhost over http.
-              "connect-src https: http://localhost:* http://127.0.0.1:* http://[::1]:*",
+              "connect-src https: http://localhost:* http://127.0.0.1:*",
               "base-uri 'none'",
               "form-action 'none'",
             ].join("; "),

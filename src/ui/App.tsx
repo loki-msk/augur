@@ -109,7 +109,12 @@ export function App() {
     const ctl = new AbortController();
     pending.current = ctl;
     setPhase("translating");
-    const result = await translateToQuery(text, llm.config, activeSource, def.profile, ctl.signal);
+    let result: Awaited<ReturnType<typeof translateToQuery>>;
+    try {
+      result = await translateToQuery(text, llm.config, activeSource, def.profile, ctl.signal);
+    } catch {
+      result = { kind: "error", message: "Translation failed unexpectedly" };
+    }
     // The user left (switched program, went back) while the model was answering.
     if (ctl.signal.aborted) return;
     pending.current = null;

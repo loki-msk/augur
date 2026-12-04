@@ -16,7 +16,7 @@ AUGUR is a static single-page app. There is no AUGUR backend, database or login.
 1. **Browser to model provider.** Crosses only when the user has set a key (or a localhost/https custom endpoint). Carries the question, the program text and the key.
 2. **Model output to solver.** The model's text is untrusted data. It is only ever a candidate query string.
 3. **User to solver.** The query reaches the solver only after the user clicks run on the current text.
-4. **Program to solver.** The program is a bundled constant. No input path can modify it.
+4. **Program to solver.** The program starts as a bundled fixture. The What-If editor can change it in the visitor's tab. An edit is lexed and parsed by the engine, capped at 20,000 characters, and applied only on an explicit click. Fixtures are never written, and a query still passes `runQuery` against the edited program.
 
 ## What a model can and cannot do
 
@@ -38,14 +38,14 @@ A model can still produce a **valid but wrong** query (for example, the wrong pe
 | Model returns hostile Prolog | Parser, predicate allowlist, arity check, length limit, no mutating built-ins | None known beyond the grammar subset |
 | Key leaks in the URL | Gemini key is sent in `x-goog-api-key`, not the URL | Header use is verified by unit tests only. Checked by hand against the live Gemini API from the dev server in Chrome: the header request passed the CORS preflight and returned 200, with the key in no URL. |
 | Key leaks in error text | Error messages never include browser error text, URLs or response bodies | Provider-side logs are outside AUGUR |
-| Key sent to the wrong host | Host is fixed per provider; custom endpoints must be https (http only for localhost, 127.0.0.1, [::1]) and may not embed credentials; the UI shows the host | A user can type any https host as a custom endpoint, and the key goes there |
+| Key sent to the wrong host | Host is fixed per provider; custom endpoints must be https (http only for localhost and 127.0.0.1) and may not embed credentials; the UI shows the host | A user can type any https host as a custom endpoint, and the key goes there |
 | Key persists | `sessionStorage` is cleared when the tab closes; a Clear button removes it | Browser extensions and XSS could read it |
 | Key baked into the bundle | The deploy workflow sets no `VITE_*` secrets; `dist/` was searched for key patterns | `VITE_GEMINI_KEY` in a local `.env.local` would be bundled if someone builds with it. It is documented as local only. |
 | Runaway search freezes the tab | `maxSteps` 10,000 and `maxSolutions` 50; the persistent substitution removed quadratic copying | The cap bounds steps, not memory or time per step. A pathological bundled program could still be slow. A 10,000-step left-recursive query takes about 0.2 s; a branching one about 1.5 s. See below. |
 | Hung provider | 20 s timeout and a Cancel button | None significant |
 | Stale reply applies to a different program | Requests are aborted when the user goes back or switches program | None known |
 | Supply chain | `npm audit` reports 0 vulnerabilities at this time; dev dependencies only plus React | Re-check before release |
-| XSS | React escapes text; no `dangerouslySetInnerHTML`; model text is only put in an input value | None known |
+| XSS | React escapes text; no `dangerouslySetInnerHTML`; model text is only put in an input value; the certificate escapes the free-text question; the build carries a CSP | None known |
 
 ## Execution limits
 
@@ -72,4 +72,4 @@ AUGUR cannot promise anything about what a provider does with the data it receiv
 - A convincing wrong query that the user approves.
 - Trusted inputs: facts and rules are assumed correct and are not checked for truth or legal validity.
 - OpenAI, Anthropic and custom-endpoint adapters are covered by mocked tests only. Gemini was checked live by hand (header auth, CORS preflight, `gemini-3.5-flash` and `gemini-3.6-flash`).
-- No Content-Security-Policy header is set (GitHub Pages cannot set headers). A `<meta>` CSP is a possible hardening step.
+- GitHub Pages cannot set headers, so the production build carries a `<meta>` Content-Security-Policy (`default-src 'none'`, scripts and styles from self only, `connect-src` limited to https and local http). It is not applied in the dev server.
