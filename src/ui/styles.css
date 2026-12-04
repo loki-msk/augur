@@ -27,8 +27,8 @@
 
   /* text */
   --text: #f0e9dc;
-  --text-2: #b1aa9d;
-  --text-3: #8a8376;
+  --text-2: #c6bfb2;
+  --text-3: #a8a193;
 
   /* borders */
   --line: rgba(240, 233, 220, 0.1);
@@ -657,8 +657,8 @@ main > * {
 
 .question-input {
   display: block;
-  min-height: 112px;
-  padding: var(--s4);
+  min-height: 76px;
+  padding: var(--s3) var(--s4);
   font-family: var(--serif);
   font-size: 20px;
   line-height: 1.45;
@@ -1874,8 +1874,15 @@ li:focus-visible > .node {
 
 .sl.on {
   background: var(--gold-wash-2);
-  border-left-color: var(--gold);
-  box-shadow: 0 0 0 1px var(--line-gold) inset;
+  border-left: 4px solid var(--gold);
+  box-shadow: 0 0 0 1px var(--line-gold) inset, 0 0 14px rgba(201, 162, 77, 0.28);
+  color: var(--text);
+}
+.proof-caption {
+  margin: var(--s3) 0 0;
+  color: var(--gold);
+  font-size: 0.92rem;
+  letter-spacing: 0.01em;
 }
 
 .sl-n {
@@ -2185,4 +2192,176 @@ footer {
     animation: none;
     border-top-color: var(--gold);
   }
+}
+
+.badge-mod {
+  display: inline-block;
+  margin-left: var(--s2);
+  padding: 2px 9px;
+  border: 1px solid var(--line-gold);
+  border-radius: 999px;
+  background: var(--gold-wash);
+  color: var(--gold);
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+.whatif-head,
+.editor-actions,
+.whatif-card-head,
+.cert-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+}
+.whatif-head {
+  margin: var(--s3) 0;
+}
+.whatif-card-head {
+  justify-content: space-between;
+}
+.whatif-title {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.whatif-presets {
+  margin: var(--s3) 0;
+}
+.chip-on {
+  border-color: var(--gold);
+  background: var(--gold-wash-2);
+  color: var(--gold);
+}
+.chip-reset {
+  border-style: dashed;
+}
+.cert-row {
+  margin-top: var(--s3);
+}
+.cert-digest {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--text-2);
+}
+.editor {
+  margin: var(--s3) 0;
+}
+.editor-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--s3);
+  background: var(--inset);
+  color: var(--text);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  line-height: 1.55;
+  resize: vertical;
+  tab-size: 4;
+}
+.editor-input[aria-invalid="true"] {
+  border-color: var(--fail);
+}
+.editor-errors {
+  margin: var(--s2) 0;
+  padding-left: var(--s5);
+  color: var(--fail);
+  font-size: 0.9rem;
+}
+.editor-ok {
+  margin: var(--s2) 0;
+  color: var(--ok);
+  font-size: 0.9rem;
+}
+.editor-actions {
+  margin-top: var(--s2);
+}
+
+/* ---- phase 3 --------------------------------------------------------- */
+.tagline-hook {
+  margin-top: 2px !important;
+  font-size: 13px;
+  font-style: italic;
+  color: var(--gold);
+}
+ol.chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.chip-tour {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 52px;
+  padding: 6px 14px;
+  border-radius: var(--r-md);
+  text-align: left;
+}
+.chip-act {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.chip-refusal .chip-act {
+  color: var(--fail);
+}
+.chip-q {
+  color: var(--text);
+}
+.vpill {
+  display: block;
+  margin: var(--s3) 0 0;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  font-family: var(--mono);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.vpill.ok {
+  color: var(--ok);
+  background: var(--ok-wash);
+  border-color: rgba(141, 187, 145, 0.4);
+}
+.vpill.bad {
+  color: var(--fail);
+  background: var(--fail-wash);
+  border-color: rgba(207, 129, 121, 0.45);
+}
+.hostile {
+  margin-left: auto;
+  font-size: 13px;
+}
+.ev-show {
+  margin: 0 0 var(--s2) 36px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--gold);
+  font-size: 13px;
+  cursor: pointer;
+}
+.ev-show:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.ev-show:disabled {
+  display: none;
+}
+.ev-text {
+  margin: 0 var(--s3) var(--s2) 36px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+.meta-det {
+  flex-basis: 100%;
 }

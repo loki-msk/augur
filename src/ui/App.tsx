@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PROGRAMS } from "../programs/index.js";
+import { isModified, lineDiff, normalizeSource, validateProgram } from "../programs/edit.js";
+import { buildCertificate, certificateFilename, inputPayload } from "../explanations/certificate.js";
+import type { CertificateInput } from "../explanations/certificate.js";
 import { lex } from "../engine/lexer.js";
 import { parse } from "../engine/parser.js";
 import type { SolveResult } from "../engine/resolve.js";
@@ -9,7 +12,7 @@ import type { Term } from "../engine/terms.js";
 import { offlineQuery, translateToQuery } from "../translator/toQuery.js";
 import { providerInfo } from "../translator/providers.js";
 import type { ProviderId } from "../translator/providers.js";
-import { failureDecision, incompleteDecision, solutionLabel, successDecision } from "../explanations/answer.js";
+import { aggregateDecision, failureDecision, incompleteDecision, solutionLabel, successDecision } from "../explanations/answer.js";
 import { summarize } from "../explanations/summary.js";
 import type { DecisionSummary as Summary } from "../explanations/summary.js";
 import { DEFAULT_MAX_STEPS, MAX_SOLUTIONS, runQuery } from "./runQuery.js";
@@ -26,12 +29,24 @@ import { QueryReview } from "./QueryReview.js";
 import { RulebookBar, RulebookViewer } from "./RulebookViewer.js";
 import { TrustBoundary } from "./TrustBoundary.js";
 import { WorkflowStepper } from "./WorkflowStepper.js";
+import { WhatIfCard } from "./WhatIfCard.js";
+import { downloadText, sha256Hex } from "./digest.js";
 import { flatten } from "./Tree.js";
 import { prefersReducedMotion } from "./scroll.js";
 
 type Phase = "idle" | "translating" | "confirming" | "results";
 type Source = ProviderId | "offline";
-type Ran = { query: string; goals: Term[]; result: SolveResult };
+type Ran = {
+  query: string;
+  goals: Term[];
+  result: SolveResult;
+  // The program text the solver ran on, and how the query was translated and approved.
+  source: string;
+  question: string;
+  translation: string;
+  queryEdited: boolean;
+};
+type Cert = { markdown: string; digest: string; filename: string };
 
 function failedStepIds(summary: Summary): number[] {
   const ids: number[] = [];
@@ -48,12 +63,18 @@ export function App() {
   const llm = useLlmConfig();
   const [programId, setProgramId] = useState<string>(PROGRAMS[0].id);
   const def = PROGRAMS.find(p => p.id === programId) ?? PROGRAMS[0];
-  const program = useMemo(() => parse(lex(def.source).tokens), [def]);
+  // Edited rulesets, per program, kept in this tab only. The fixture is never changed.
+  const [edits, setEdits] = useState<Record<string, string>>({});
+  const activeSource = edits[programId] ?? def.source;
+  const modified = isModified(def.source, activeSource);
+  const program = useMemo(() => parse(lex(activeSource).tokens), [activeSource]);
   const programClauses = program.clauses;
 
   const [phase, setPhase] = useState<Phase>("idle");
   const [question, setQuestion] = useState(PROGRAMS[0].examples[0]);
   const [queryText, setQueryText] = useState("");
+  // The query as the translator produced it, to tell whether the reviewer edited it.
+  const [translated, setTranslated] = useState("");
   const [source, setSource] = useState<Source | null>(null);
   // An error or a note shown with the current panel.
   const [message, setMessage] = useState<string | null>(null);
@@ -87,7 +108,7 @@ export function App() {
     const ctl = new AbortController();
     pending.current = ctl;
     setPhase("translating");
-    const result = await translateToQuery(text, llm.config, def.source, def.profile, ctl.signal);
+    const result = await translateToQuery(text, llm.config, activeSource, def.profile, ctl.signal);
     // The user left (switched program, went back) while the model was answering.
     if (ctl.signal.aborted) return;
     pending.current = null;
@@ -98,6 +119,7 @@ export function App() {
     }
     if (result.kind === "query") {
       setQueryText(result.text);
+      setTranslated(result.text);
       setSource(result.source);
     } else {
       const fallback = offlineQuery(def.profile, text);
@@ -108,11 +130,49 @@ export function App() {
         return;
       }
       setQueryText(fallback);
+      setTranslated(fallback);
       setSource("offline");
       setMessage(`${result.message}. Showing a prepared translation instead.`);
     }
     setRejected(false);
     setPhase("confirming");
+  };
+
+  // How the question was translated, for the certificate.
+  const translationLabel = (): string => {
+    if (source === "offline" || source === null) return "Offline (prepared translation, no model)";
+    const info = providerInfo(source);
+    const model = llm.config?.model?.trim() || info.defaultModel;
+    return `Live: ${info.label}${model ? ` (configured model ${model})` : ""}`;
+  };
+  // Applying an edited ruleset is an explicit click. The text is parsed by the engine
+  // first, and in the results view the same approved query is then run again.
+  const applySource = (next: string) => {
+    const text = normalizeSource(next);
+    const check = validateProgram(text);
+    if (!check.ok) return;
+    const same = !isModified(def.source, text);
+    setEdits(prev => {
+      const copy = { ...prev };
+      if (same) delete copy[programId];
+      else copy[programId] = text;
+      return copy;
+    });
+    setRulebookOpen(false);
+    if (phase !== "results" || ran === null) return;
+    const out = runQuery(ran.query, check.clauses);
+    if (out.stage === "rejected") {
+      setQueryText(ran.query);
+      setMessage(out.message);
+      setRejected(true);
+      setPhase("confirming");
+      return;
+    }
+    setRan({ ...ran, goals: out.goals, result: out.result, source: text });
+    setRunId(n => n + 1);
+    setIndex(0);
+    setPicked(null);
+    window.scrollTo({ top: 0 });
   };
 
   // Running is the approval. It happens only on an explicit click, always on the
@@ -126,7 +186,15 @@ export function App() {
     }
     setMessage(null);
     setRejected(false);
-    setRan({ query: queryText.trim(), goals: out.goals, result: out.result });
+    setRan({
+      query: queryText.trim(),
+      goals: out.goals,
+      result: out.result,
+      source: activeSource,
+      question,
+      translation: translationLabel(),
+      queryEdited: queryText.trim() !== translated.trim(),
+    });
     setRunId(n => n + 1);
     setIndex(0);
     setPicked(null);
@@ -246,11 +314,57 @@ export function App() {
 
   const decision =
     outcome === "proven" && solutions[index]
-      ? successDecision(solutions[index])
+      ? solutions.length > 1
+        ? {
+            heading: aggregateDecision(solutions, truncated).heading,
+            explanation: successDecision(solutions[index]).explanation,
+          }
+        : successDecision(solutions[index])
       : outcome === "incomplete"
         ? incompleteDecision()
         : failureDecision(ran?.goals ?? []);
 
+  // The certificate is built from the solver result and hashed in the browser.
+  const [cert, setCert] = useState<Cert | null>(null);
+  useEffect(() => {
+    if (!ran) {
+      setCert(null);
+      return;
+    }
+    let live = true;
+    const input: CertificateInput = {
+      programName: def.label,
+      programFile: def.file,
+      source: ran.source,
+      question: ran.question,
+      translation: ran.translation,
+      queryEdited: ran.queryEdited,
+      query: ran.query,
+      goals: ran.goals,
+      result: ran.result,
+      maxSteps: DEFAULT_MAX_STEPS,
+      maxSolutions: MAX_SOLUTIONS,
+      changes: isModified(def.source, ran.source) ? lineDiff(def.source, ran.source) : [],
+    };
+    sha256Hex(inputPayload(input)).then(
+      digest => {
+        if (live) {
+          setCert({
+            digest,
+            markdown: buildCertificate(input, digest),
+            filename: certificateFilename(ran.question, ran.query),
+          });
+        }
+      },
+      () => {
+        if (live) setCert(null);
+      }
+    );
+    return () => {
+      live = false;
+    };
+  }, [ran, def]);
+  const ranModified = ran ? isModified(def.source, ran.source) : false;
   const kindNote =
     outcome === "proven"
       ? "This is the engine's own record of the proof."
@@ -289,7 +403,12 @@ export function App() {
               liveLabel={liveLabel}
             />
             <KeyBox llm={llm} />
-            <RulebookBar def={def} clauseCount={programClauses.length} onOpen={() => setRulebookOpen(true)} />
+            <RulebookBar
+              def={def}
+              clauseCount={programClauses.length}
+              modified={modified}
+              onOpen={() => setRulebookOpen(true)}
+            />
           </>
         )}
 
@@ -305,6 +424,7 @@ export function App() {
             rejected={rejected}
             onRun={run}
             onBack={reset}
+            clauses={programClauses}
           />
         )}
 
@@ -319,13 +439,24 @@ export function App() {
                 solutions: `${solutions.length}${truncated ? "+" : ""}`,
                 steps: String(stepsShown),
                 translation: source === "offline" || source === null ? "Offline" : sourceLabel,
+                ruleset: ranModified ? "Modified (What-If)" : "Original",
               }}
+              modified={ranModified}
+              cert={cert}
+              onExport={() => cert && downloadText(cert.filename, cert.markdown)}
               labels={solutionLabels}
               index={index}
               more={truncated}
               onSelect={go}
               onReset={reset}
               onInspect={scrollToProof}
+            />
+            <WhatIfCard
+              def={def}
+              source={activeSource}
+              modified={modified}
+              onApply={applySource}
+              onEdit={() => setRulebookOpen(true)}
             />
             <Evidence summary={summary} nodes={nodes} onShow={showInProof} selectedId={selectedId} />
             <ProofExplorer
@@ -334,8 +465,8 @@ export function App() {
               selectedId={selectedId}
               onSelect={setPicked}
               answer={solutions[index]?.bindings ?? null}
-              source={def.source}
-              file={def.file}
+              source={ran.source}
+              file={ranModified ? `${def.file} (modified)` : def.file}
               clauses={programClauses}
               proofIndex={index}
               proofCount={solutions.length}
@@ -358,7 +489,16 @@ export function App() {
         <span>Unification · SLD resolution · no Prolog library</span>
       </footer>
 
-      <RulebookViewer def={def} clauses={programClauses} open={rulebookOpen} onClose={() => setRulebookOpen(false)} />
+      <RulebookViewer
+        def={def}
+        source={activeSource}
+        clauses={programClauses}
+        modified={modified}
+        open={rulebookOpen}
+        onClose={() => setRulebookOpen(false)}
+        onApply={applySource}
+        reprove={phase === "results"}
+      />
       <About open={aboutOpen} onClose={() => setAboutOpen(false)} />
     </div>
   );

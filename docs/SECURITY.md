@@ -36,7 +36,7 @@ A model can still produce a **valid but wrong** query (for example, the wrong pe
 |---|---|---|
 | Prompt injection in the question steers the model | Output is validated and shown; the model has no tools and sees no result | A wrong but valid query is possible. The user must read it. |
 | Model returns hostile Prolog | Parser, predicate allowlist, arity check, length limit, no mutating built-ins | None known beyond the grammar subset |
-| Key leaks in the URL | Gemini key is sent in `x-goog-api-key`, not the URL | Header use is verified by unit tests only. **Not verified against the live API in this pass** (no key available). |
+| Key leaks in the URL | Gemini key is sent in `x-goog-api-key`, not the URL | Header use is verified by unit tests only. Checked by hand against the live Gemini API from the dev server in Chrome: the header request passed the CORS preflight and returned 200, with the key in no URL. |
 | Key leaks in error text | Error messages never include browser error text, URLs or response bodies | Provider-side logs are outside AUGUR |
 | Key sent to the wrong host | Host is fixed per provider; custom endpoints must be https (http only for localhost, 127.0.0.1, [::1]) and may not embed credentials; the UI shows the host | A user can type any https host as a custom endpoint, and the key goes there |
 | Key persists | `sessionStorage` is cleared when the tab closes; a Clear button removes it | Browser extensions and XSS could read it |
@@ -71,5 +71,5 @@ AUGUR cannot promise anything about what a provider does with the data it receiv
 
 - A convincing wrong query that the user approves.
 - Trusted inputs: facts and rules are assumed correct and are not checked for truth or legal validity.
-- Header-based Gemini auth is untested against the live service.
+- OpenAI, Anthropic and custom-endpoint adapters are covered by mocked tests only. Gemini was checked live by hand (header auth, CORS preflight, `gemini-3.5-flash` and `gemini-3.6-flash`).
 - No Content-Security-Policy header is set (GitHub Pages cannot set headers). A `<meta>` CSP is a possible hardening step.

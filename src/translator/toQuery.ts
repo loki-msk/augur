@@ -99,6 +99,15 @@ function clean(raw: string): string {
 }
 
 const REQUEST_TIMEOUT_MS = 20_000;
+// A model that has a fallback behind it gets less time, so a model that does not
+// answer costs a few seconds, not twenty.
+const FALLBACK_TIMEOUT_MS = 8_000;
+// The model that last answered, per provider and preferred model, for this page session.
+// Later questions go straight to it instead of waiting on a model that did not respond.
+const workingModel = new Map<string, string>();
+export function resetModelMemory(): void {
+  workingModel.clear();
+}
 const MAX_QUERY_CHARS = 500;
 export const MAX_QUESTION_CHARS = 1000;
 
@@ -139,7 +148,10 @@ export async function translateToQuery(
       : { kind: "query", text, source: "offline" };
   }
 
-  const models = modelsFor(config, import.meta.env.VITE_GEMINI_MODEL as string | undefined);
+  const ordered = modelsFor(config, import.meta.env.VITE_GEMINI_MODEL as string | undefined);
+  const memoryKey = `${config.id}|${ordered[0]}|${config.baseUrl ?? ""}`;
+  const remembered = workingModel.get(memoryKey);
+  const models = remembered && ordered.includes(remembered) ? [remembered, ...ordered.filter(m => m !== remembered)] : ordered;
   const prompt = [BASE_PROMPT, ...profile.hints, NO_QUERY_RULE].join(" ");
   const system = programText ? `${prompt}\n\nProgram:\n${programText}` : prompt;
 
@@ -148,7 +160,9 @@ export async function translateToQuery(
     const { url, init } = buildRequest(config, model, system, question);
 
     let response: Response;
-    const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+    const hasFallback = model !== models[models.length - 1];
+    const timeoutMs = hasFallback ? FALLBACK_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
+    const timeout = AbortSignal.timeout(timeoutMs);
     try {
       response = await fetch(url, {
         ...init,
@@ -157,17 +171,25 @@ export async function translateToQuery(
     } catch {
       // The browser error text is not shown: it can be unhelpful, and nothing in it is needed.
       if (signal?.aborted) return { kind: "error", message: "Translation was cancelled" };
+      // A model that does not answer in time is worth one retry on the fallback model.
+      if (timeout.aborted && model !== models[models.length - 1]) {
+        lastStatus = 504;
+        continue;
+      }
       return {
         kind: "error",
         message: timeout.aborted
-          ? `${hostOf(config)} did not answer within ${REQUEST_TIMEOUT_MS / 1000} seconds`
+          ? `${hostOf(config)} did not answer within ${timeoutMs / 1000} seconds`
           : `Network error: could not reach ${hostOf(config)}`,
       };
     }
 
     lastStatus = response.status;
-    // Only a capacity or server error is worth retrying on another model.
-    if (!response.ok && response.status < 500 && response.status !== 429) {
+    // A capacity or server error is worth retrying on another model. So is a 404
+    // while a fallback model remains, because it means this model name is unknown.
+    const retryable =
+      response.status >= 500 || response.status === 429 || (response.status === 404 && model !== models[models.length - 1]);
+    if (!response.ok && !retryable) {
       return { kind: "error", message: statusMessage(response.status, hostOf(config)) };
     }
     if (!response.ok) continue;
@@ -187,6 +209,7 @@ export async function translateToQuery(
       return { kind: "error", message: "Translation returned an unexpectedly long query" };
     }
     if (/\bno_query\b/i.test(text)) return { kind: "refusal", message: profile.refusal };
+    workingModel.set(memoryKey, model);
     return { kind: "query", text, source: config.id };
   }
 

@@ -1,4 +1,11 @@
+import { useMemo } from "react";
+import type { Clause } from "../engine/terms.js";
 import { CopyButton } from "./CopyButton.js";
+import { indicatorsOf } from "./queryCheck.js";
+import { validateQuery } from "./runQuery.js";
+
+// What a judge can paste to see the validation boundary refuse a meta-call.
+export const HOSTILE_QUERY = "assertz(heir(mallory, hack))";
 
 type Props = {
   phase: "translating" | "confirming";
@@ -11,6 +18,8 @@ type Props = {
   rejected: boolean;
   onRun: () => void;
   onBack: () => void;
+  // The program the query will be checked against.
+  clauses: Clause[];
 };
 
 // The approval step. Nothing runs until the user presses the primary button, and
@@ -26,7 +35,10 @@ export function QueryReview({
   rejected,
   onRun,
   onBack,
+  clauses,
 }: Props) {
+  // Same validation the gateway applies, shown while the reviewer reads or edits.
+  const check = useMemo(() => validateQuery(queryText, clauses), [queryText, clauses]);
   if (phase === "translating") {
     return (
       <section className="card card-hero" aria-busy="true" aria-labelledby="review-title">
@@ -74,9 +86,14 @@ export function QueryReview({
         spellCheck={false}
         autoComplete="off"
         aria-invalid={rejected}
-        aria-describedby={message ? "query-msg" : "query-hint"}
+        aria-describedby={message && !rejected ? "query-msg query-validation" : "query-validation query-hint"}
       />
-      {message && (
+      <p className={`vpill ${check.ok ? "ok" : "bad"}`} id="query-validation" role="status" aria-live="polite">
+        {check.ok
+          ? `\u2713 Valid query \u00b7 predicate ${indicatorsOf(check.goals)}`
+          : `\u2715 Rejected before engine: ${check.message}`}
+      </p>
+      {message && !rejected && (
         <p className="error" id="query-msg" role="alert">
           {message}
         </p>
@@ -92,6 +109,9 @@ export function QueryReview({
         </button>
         <button type="button" className="btn btn-quiet" onClick={onBack}>
           Back
+        </button>
+        <button type="button" className="linkbtn hostile" onClick={() => onQuery(HOSTILE_QUERY)}>
+          Test hostile query
         </button>
         <span className={`mode${offline ? "" : " live"}`}>
           <span className="mode-dot" aria-hidden="true" />

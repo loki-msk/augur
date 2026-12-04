@@ -63,14 +63,16 @@ function EvidenceItem({
         </span>
         <code className="ev-goal">{headline(r, node, kind)}</code>
         {where && <span className="ev-line">{where}</span>}
-        <span className="ev-go" aria-hidden="true">
-          Show in proof →
-        </span>
       </button>
-      <details className="ev-more">
-        <summary>Detail</summary>
-        <p>{r.text}</p>
-      </details>
+      <button
+        type="button"
+        className="ev-show"
+        onClick={() => r.stepId !== undefined && onShow(r.stepId)}
+        disabled={r.stepId === undefined}
+      >
+        Show in proof tree {"\u2192"}
+      </button>
+      {kind === "rule" && <p className="ev-text">{r.text}</p>}
     </li>
   );
 }

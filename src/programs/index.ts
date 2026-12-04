@@ -2,6 +2,22 @@ import estateSource from "../../fixtures/estate.pl?raw";
 import benefitsSource from "../../fixtures/benefits.pl?raw";
 import { ESTATE_PROFILE } from "../translator/toQuery.js";
 import type { Profile } from "../translator/toQuery.js";
+import type { WhatIf } from "./edit.js";
+
+// Act 1 shows a proof, act 2 a failure trace, act 3 a scope refusal.
+export type TourStep = { question: string; label: string; refused?: boolean };
+const answerable = (tour: TourStep[]): string[] => tour.filter(t => t.refused !== true).map(t => t.question);
+
+const ESTATE_TOUR: TourStep[] = [
+  { question: "Who inherits Mary's estate?", label: "Multi-proof" },
+  { question: "Does Noah inherit?", label: "Failure trace" },
+  { question: "How much tax does Noah need to pay?", label: "Scope refusal", refused: true },
+];
+const BENEFITS_TOUR: TourStep[] = [
+  { question: "Is Cleo eligible?", label: "Proven" },
+  { question: "Is Dev eligible?", label: "Failure trace" },
+  { question: "What is the interest rate on Dev's loan?", label: "Scope refusal", refused: true },
+];
 
 export type ProgramDef = {
   id: "estate" | "benefits";
@@ -13,6 +29,9 @@ export type ProgramDef = {
   // What the source is called in the UI: "the will", "the rule".
   noun: string;
   defaultQuestion: string;
+  // The three-act guided tour shown as chips: each question with what it demonstrates.
+  tour: TourStep[];
+  // The tour questions the program can answer (the refusal act is not one of them).
   examples: string[];
   profile: Profile;
   // Source file shown in provenance, relative to the repository root.
@@ -22,6 +41,8 @@ export type ProgramDef = {
   predicates: Array<{ signature: string; meaning: string }>;
   // Questions people may ask that this program cannot answer.
   outside: string[];
+  // One-click edits for live demos. Each applies to the original source.
+  whatIfs: WhatIf[];
 };
 
 const BENEFITS_REFUSAL =
@@ -29,7 +50,7 @@ const BENEFITS_REFUSAL =
 
 const HOUSEHOLDS = ["ana", "ben", "cleo", "dev"];
 const BENEFITS_OUT_OF_SCOPE =
-  /\b(tax|taxes|pay|paid|how much|amount|apply|application|deadline|when|where|address|phone|appeal)\b|%|\$/i;
+  /\b(tax|taxes|pay|paid|how much|amount|apply|application|deadline|when|where|address|phone|appeal|interest|rate|rates|loan|loans|mortgage|rent)\b|%|\$/i;
 
 function benefitsPrepared(question: string): string | null {
   const q = question.toLowerCase();
@@ -52,7 +73,8 @@ export const PROGRAMS: ProgramDef[] = [
     noun: "the will",
     defaultQuestion:
       "Mary has died. Her will leaves the estate to her surviving children, and if a child died before her, that child's share passes to their children. Who inherits?",
-    examples: ["Who inherits Mary's estate?", "Does Noah inherit?", "What does Susan's line receive?"],
+    tour: ESTATE_TOUR,
+    examples: answerable(ESTATE_TOUR),
     profile: ESTATE_PROFILE,
     file: "fixtures/estate.pl",
     supports: [
@@ -67,6 +89,15 @@ export const PROGRAMS: ProgramDef[] = [
       { signature: "alive(Person) / deceased(Person)", meaning: "who is alive or dead" },
     ],
     outside: ["Tax, amounts or shares", "Dates, courts or procedure", "Anyone not in the will"],
+    whatIfs: [
+      {
+        id: "susan-alive",
+        label: "What if Susan is alive?",
+        effect: "Changes line 18 from deceased(susan). to alive(susan). Susan inherits directly and Emma's predeceased-child share disappears.",
+        from: "deceased(susan).",
+        to: "alive(susan).",
+      },
+    ],
   },
   {
     id: "benefits",
@@ -77,7 +108,8 @@ export const PROGRAMS: ProgramDef[] = [
     noun: "the rule",
     defaultQuestion:
       "A household qualifies if its income is under the limit for its size, or under a higher limit if someone in it has a disability. Who is eligible?",
-    examples: ["Who is eligible for the benefit?", "Is Cleo eligible?", "Does Dev qualify?"],
+    tour: BENEFITS_TOUR,
+    examples: answerable(BENEFITS_TOUR),
     profile: {
       hints: [
         "If the question asks who is eligible, use eligible(H, Why).",
@@ -103,5 +135,14 @@ export const PROGRAMS: ProgramDef[] = [
       { signature: "income_limit(Size, Limit) / disability_limit(Size, Limit)", meaning: "the limits by household size" },
     ],
     outside: ["Benefit amounts or tax", "Applying, deadlines or appeals", "Households not in the record"],
+    whatIfs: [
+      {
+        id: "dev-income-4000",
+        label: "What if Dev's income is 4000?",
+        effect: "Changes household(dev, 4, 5200). to household(dev, 4, 4000). Dev is then under the 4200 limit and becomes eligible.",
+        from: "household(dev, 4, 5200).",
+        to: "household(dev, 4, 4000).",
+      },
+    ],
   },
 ];

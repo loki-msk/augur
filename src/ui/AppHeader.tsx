@@ -14,6 +14,9 @@ export function AppHeader({ onAbout }: Props) {
             How it works
           </button>
         </p>
+        <p className="tagline-hook">
+          1982: Japan bet its Fifth Generation project on Prolog. The idea was not wrong. The interface was.
+        </p>
       </div>
     </header>
   );

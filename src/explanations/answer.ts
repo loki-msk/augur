@@ -114,3 +114,38 @@ export function incompleteDecision(): Decision {
       "The configured execution limit was reached before the engine could establish a result. This is not a \"no\".",
   };
 }
+
+function joinNames(names: string[]): string {
+  if (names.length <= 1) return names.join("");
+  if (names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
+}
+
+// "Proof 2 of 3 · Robert — Surviving child". Read from the solver's bindings only.
+export function proofCaption(labels: SolutionLabel[], index: number): string {
+  const l = labels[index];
+  if (!l) return "";
+  return `Proof ${index + 1} of ${labels.length} \u00b7 ${l.title}${l.detail ? ` \u2014 ${l.detail}` : ""}`;
+}
+
+// The hero headline when a query has several solutions: it names all of them, so
+// the reader never mistakes the first solution for the only one.
+export function aggregateDecision(solutions: Solution[], truncated = false): Decision {
+  const proofs = solutions.length;
+  const labels = solutions.map(solutionLabel);
+  const names = [...new Set(labels.map(l => l.title))];
+  const goal = solutions[0]?.proved[0];
+  const name = predicateName(goal);
+  const atLeast = truncated ? "At least " : "";
+  const noun =
+    name === "heir"
+      ? names.length === 1 ? "heir" : "heirs"
+      : name === "eligible"
+        ? names.length === 1 ? "eligible person" : "eligible people"
+        : names.length === 1 ? "solution" : "solutions";
+  const heading = `${atLeast}${names.length} ${noun} established: ${joinNames(names)}.`;
+  return {
+    heading,
+    explanation: `${proofs} separate proofs were derived from the supplied rules. Select one to inspect it.`,
+  };
+}

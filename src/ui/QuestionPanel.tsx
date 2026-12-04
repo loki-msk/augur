@@ -30,7 +30,7 @@ export function QuestionPanel({ def, question, onQuestion, onAsk, message, outOf
         onKeyDown={e => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) onAsk(question);
         }}
-        rows={3}
+        rows={2}
         maxLength={1000}
         placeholder={def.examples[0]}
         aria-describedby="question-help"
@@ -61,13 +61,23 @@ export function QuestionPanel({ def, question, onQuestion, onAsk, message, outOf
 
       <div className="examples">
         <span className="examples-label">Try</span>
-        <div className="chips" role="group" aria-label="Example questions">
-          {def.examples.map(q => (
-            <button type="button" key={q} className="chip" onClick={() => onAsk(q)}>
-              {q}
-            </button>
+        <ol className="chips tour" aria-label="Guided tour: three example questions">
+          {def.tour.map((t, i) => (
+            <li key={t.question}>
+              <button
+                type="button"
+                className={`chip chip-tour${t.refused ? " chip-refusal" : ""}`}
+                onClick={() => onAsk(t.question)}
+                aria-label={`Act ${i + 1}, ${t.label}: ${t.question}`}
+              >
+                <span className="chip-act" aria-hidden="true">
+                  {i + 1} &middot; {t.label}
+                </span>
+                <span className="chip-q">{t.question}</span>
+              </button>
+            </li>
           ))}
-        </div>
+        </ol>
       </div>
     </section>
   );

@@ -72,7 +72,7 @@ After the first build, a second Kiro session audited the project against the run
 | Hitting `maxSteps` threw away solutions already found, and the 50-solution cap was silent | Reading `resolve.ts` against requirement 5.3 | `limit` keeps partial solutions; `truncated` flags the cap; the UI shows "Undecided", not "no" | `tests/summary.test.ts` |
 | A 10,000-step left-recursive query took 2.5 s and a 100,000-step one exhausted the heap | A probe script timed it | Persistent substitution layers and a linked trace path | Golden, determinism and property suites unchanged; new property compares the layers with a plain `Map`; timings in `docs/SECURITY.md` |
 | A reply from a slow provider could land after the user switched program | Reading `App.tsx` | Requests carry an `AbortSignal`, with a 20 s timeout | `tests/scope.test.ts` (cancellation) |
-| The Gemini key travelled in the URL | Reading `providers.ts` | `x-goog-api-key` header | `tests/scope.test.ts`. **Not checked against the live API.** |
+| The Gemini key travelled in the URL | Reading `providers.ts` | `x-goog-api-key` header | `tests/scope.test.ts`. Later checked by hand in Chrome: the header request passed CORS and returned 200. |
 | The tree was rebuilt by nesting on depth, and only a rule's first line was highlighted | Reading `trace.ts`, then the screenshot | Step ids and parents, clause end line | Parent-before-child property; `summary.test.ts` |
 
 What this does not claim: no part of the improvement pass used a Kiro feature that the first build did not already use. The spec and steering were edited, the existing hook still guards `src/engine/`, and the adversary agent file is unchanged. The adversary agent was not re-run in this pass. The property gate hook fired on edits to `src/engine/` only if Kiro IDE was running it; the suite itself was run by hand after every engine change.
@@ -89,4 +89,4 @@ A user-supplied program with validation, a Web Worker when programs stop being b
 
 ## Honest limits
 
-The translator is a single model call with a strict prompt and `temperature: 0`; it is not an agent. The two demo programs are fixed and read-only. The engine has no cuts, no negation, and no arithmetic beyond comparison. The decision summary is deterministic code, not a model. Those are scope decisions written into the spec, and the UI does not pretend otherwise.
+The translator is a single model call with a strict prompt and `temperature: 0`; it is not an agent. The two demo programs are fixed files that the app never writes. The What-If editor changes a copy in the browser tab, and a modified ruleset is labelled as such everywhere it appears. The engine has no cuts, no negation, and no arithmetic beyond comparison. The decision summary is deterministic code, not a model. Those are scope decisions written into the spec, and the UI does not pretend otherwise.

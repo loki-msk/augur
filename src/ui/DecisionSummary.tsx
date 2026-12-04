@@ -1,5 +1,7 @@
+import { proofCaption } from "../explanations/answer.js";
 import type { Decision, SolutionLabel } from "../explanations/answer.js";
 import { CopyButton } from "./CopyButton.js";
+import { ModifiedBadge } from "./RulebookViewer.js";
 
 export type Outcome = "proven" | "not-proven" | "incomplete";
 
@@ -15,6 +17,8 @@ export type Meta = {
   solutions: string;
   steps: string;
   translation: string;
+  // Determinism readout: what the proof itself used.
+  ruleset: string;
 };
 
 export function ExecutionMetadata({ meta }: { meta: Meta }) {
@@ -46,6 +50,16 @@ export function ExecutionMetadata({ meta }: { meta: Meta }) {
       <div className="meta-item">
         <dt>Translation</dt>
         <dd>{meta.translation}</dd>
+      </div>
+      <div className="meta-item">
+        <dt>Ruleset</dt>
+        <dd>{meta.ruleset}</dd>
+      </div>
+      <div className="meta-item meta-det">
+        <dt>Determinism</dt>
+        <dd title="The proof run makes no network request and uses no model. Only the optional translation step can.">
+          0 network calls &middot; 0 LLM tokens for proof &middot; {meta.steps} steps
+        </dd>
       </div>
     </dl>
   );
@@ -80,6 +94,9 @@ export function SolutionSelector({ labels, index, onSelect, more }: SelectorProp
           </button>
         ))}
       </div>
+      <p className="proof-caption" aria-live="polite">
+        {proofCaption(labels, index)}
+      </p>
     </div>
   );
 }
@@ -95,10 +112,13 @@ type Props = {
   onReset: () => void;
   onInspect: () => void;
   note?: string | null;
+  modified: boolean;
+  cert: { digest: string; markdown: string; filename: string } | null;
+  onExport: () => void;
 };
 
 // The result is the hero. Every string here is produced from the solver's output.
-export function DecisionSummary({ outcome, decision, meta, labels, index, more, onSelect, onReset, onInspect, note }: Props) {
+export function DecisionSummary({ outcome, decision, meta, labels, index, more, onSelect, onReset, onInspect, note, modified, cert, onExport }: Props) {
   const status = STATUS[outcome];
   return (
     <section className={`card card-hero decision ${status.cls}`} aria-labelledby="decision-title">
@@ -110,6 +130,11 @@ export function DecisionSummary({ outcome, decision, meta, labels, index, more, 
         {decision.heading}
       </h1>
       <p className="lede">{decision.explanation}</p>
+      {modified && (
+        <p className="sum-note">
+          <ModifiedBadge /> This result comes from an edited ruleset, not the original fixture.
+        </p>
+      )}
       {note && <p className="sum-note">{note}</p>}
       <ExecutionMetadata meta={meta} />
       {outcome === "proven" && labels.length > 1 && (
@@ -119,9 +144,23 @@ export function DecisionSummary({ outcome, decision, meta, labels, index, more, 
         <button type="button" className="btn btn-primary" onClick={onInspect}>
           Inspect the proof
         </button>
+        <button type="button" className="btn btn-quiet" onClick={onExport} disabled={cert === null}>
+          Export proof certificate
+        </button>
         <button type="button" className="btn btn-quiet" onClick={onReset}>
           Ask another question
         </button>
+      </div>
+      <div className="cert-row">
+        {cert && (
+          <>
+            <span className="cert-digest" title={cert.digest}>
+              SHA-256 {cert.digest.slice(0, 12)}&hellip;
+            </span>
+            <CopyButton text={cert.digest} label="Copy digest" aria="Copy certificate digest" />
+            <CopyButton text={cert.markdown} label="Copy Markdown" aria="Copy certificate as Markdown" />
+          </>
+        )}
       </div>
     </section>
   );

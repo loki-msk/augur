@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
+export function CopyButton({ text, label = "Copy", aria }: { text: string; label?: string; aria?: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -17,7 +17,7 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
   };
 
   return (
-    <button type="button" className="btn btn-quiet btn-sm" onClick={copy} aria-label={`${label} query`}>
+    <button type="button" className="btn btn-quiet btn-sm" onClick={copy} aria-label={aria ?? `${label} query`}>
       <span aria-live="polite">{state === "copied" ? "Copied" : state === "failed" ? "Copy failed" : label}</span>
     </button>
   );

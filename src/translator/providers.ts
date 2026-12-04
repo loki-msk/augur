@@ -22,12 +22,15 @@ export type ProviderInfo = {
   keyRequired: boolean;
 };
 
+export const GEMINI_DEFAULT_MODEL = "gemini-3.5-flash";
+export const GEMINI_FALLBACK_MODEL = "gemini-3.6-flash";
+
 export const PROVIDERS: ProviderInfo[] = [
   {
     id: "gemini",
     label: "Google Gemini",
     host: "generativelanguage.googleapis.com",
-    defaultModel: "gemini-3.5-flash",
+    defaultModel: GEMINI_DEFAULT_MODEL,
     keyUrl: "https://aistudio.google.com/apikey",
     keyRequired: true,
   },
@@ -200,6 +203,6 @@ export function extractText(id: ProviderId, data: unknown): string {
 export function modelsFor(config: ProviderConfig, envModel?: string): string[] {
   const info = providerInfo(config.id);
   const preferred = config.model?.trim() || (config.id === "gemini" ? envModel : "") || info.defaultModel;
-  if (config.id === "gemini" && preferred !== "gemini-3.6-flash") return [preferred, "gemini-3.6-flash"];
+  if (config.id === "gemini" && preferred !== GEMINI_FALLBACK_MODEL) return [preferred, GEMINI_FALLBACK_MODEL];
   return [preferred];
 }

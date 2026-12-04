@@ -1,6 +1,17 @@
 import { displayTerm } from "../engine/terms.js";
 import type { Clause, Term } from "../engine/terms.js";
 
+// "heir/2" or "child_of/2, alive/1": the predicates a query calls, in order, without repeats.
+export function indicatorsOf(goals: Term[]): string {
+  const seen: string[] = [];
+  for (const g of goals) {
+    if (g.kind !== "atom" && g.kind !== "compound") continue;
+    const key = indicator(g.name, g.kind === "compound" ? g.args.length : 0);
+    if (!seen.includes(key)) seen.push(key);
+  }
+  return seen.join(", ");
+}
+
 export type QueryCheck = { ok: true } | { ok: false; message: string };
 
 const BUILTINS = new Set(["=/2", "</2", ">/2", "=</2", ">=/2"]);
