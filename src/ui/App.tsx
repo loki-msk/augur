@@ -8,6 +8,8 @@ import type { TraceNode } from "../engine/trace.js";
 import { displayTerm } from "../engine/terms.js";
 import type { Solution, Term } from "../engine/terms.js";
 import { preparedQuery, translateToQuery } from "../translator/toQuery.js";
+import { checkQuery } from "./queryCheck.js";
+import { REFUSAL_MESSAGE } from "../translator/toQuery.js";
 import { Answer } from "./Answer.js";
 import { explainStep } from "./explain.js";
 import { Program } from "./Program.js";
@@ -99,11 +101,22 @@ export function App() {
     }
     setPhase("translating");
     const result = await translateToQuery(text, apiKey, estateSource);
+    if (result.kind === "refusal") {
+      setMessage(result.message);
+      setPhase("idle");
+      return;
+    }
     if (result.kind === "query") {
       setQueryText(result.text);
       setSource(result.source);
     } else {
-      setQueryText(preparedQuery(text));
+      const fallback = preparedQuery(text);
+      if (fallback === null) {
+        setMessage(REFUSAL_MESSAGE);
+        setPhase("idle");
+        return;
+      }
+      setQueryText(fallback);
       setSource("offline");
       setMessage(`${result.message}. Showing a prepared translation instead.`);
     }
@@ -116,6 +129,11 @@ export function App() {
     if ("error" in parsed) {
       setMessage(parsed.error);
       return; // stay in confirming (req 6.2)
+    }
+    const check = checkQuery(parsed.goals, programClauses);
+    if (!check.ok) {
+      setMessage(check.message);
+      return; // stay in confirming, never reach the solver
     }
     setMessage(null);
     const result = solve(programClauses, parsed.goals, {
@@ -200,6 +218,7 @@ export function App() {
                 onChange={e => setQuestion(e.target.value)}
                 rows={4}
               />
+              {message && <p className="error">{message}</p>}
               <div className="row" style={{ marginTop: 14 }}>
                 <button type="button" className="btn" onClick={() => ask(question)}>
                   Ask AUGUR

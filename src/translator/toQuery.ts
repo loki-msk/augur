@@ -1,6 +1,10 @@
 ﻿export type TranslateResult =
   | { kind: "query"; text: string; source: "gemini" | "offline" }
+  | { kind: "refusal"; message: string }
   | { kind: "error"; message: string };
+
+export const REFUSAL_MESSAGE =
+  "This program answers questions about Mary's estate: who inherits, whether a named person inherits, and why. It cannot answer questions outside the will.";
 
 // The model writes one line. It never touches the solver, and its output is
 // shown to the user before anything runs.
@@ -15,16 +19,21 @@ const SYSTEM_PROMPT = [
   "Variables start with an uppercase letter; atoms start with a lowercase letter.",
   "If the question is about whether a named person inherits, use heir(name, Basis).",
   "If it asks who inherits, use heir(X, Basis).",
+  "A person who is not in the program is still a valid question: use heir(name, Basis) and let the program answer.",
+  "If the question is not about Mary's estate, or cannot be answered with the program's predicates,",
+  "reply with exactly NO_QUERY and nothing else. Never substitute a different question.",
 ].join(" ");
 
 // Keeps the demo alive with no key: the four questions on the page resolve to
-// real queries. Anything else falls back to the broadest query.
-export function preparedQuery(question: string): string {
+// real queries. Anything else is declined (null).
+export function preparedQuery(question: string): string | null {
   const q = question.toLowerCase();
   if (/\bnoah\b/.test(q)) return "heir(noah, Basis)";
   if (/\bemma\b/.test(q)) return "heir(emma, Basis)";
   if (/\bjohn\b/.test(q)) return "heir(john, Basis)";
   if (/\brobert\b/.test(q)) return "heir(robert, Basis)";
+  const named = /\bdoes\s+([a-z]+)\s+(?:inherit|receive|get)\b/.exec(q);
+  if (named) return `heir(${named[1]}, Basis)`;
   if (/\bsusan\b/.test(q) || /\bline\b/.test(q)) return "child_of(X, susan), alive(X)";
   if (/\bwho\b.*\binherit/.test(q) || /\binherits?\b/.test(q) || /\bestate\b/.test(q)) {
     return "heir(X, Basis)";
@@ -33,7 +42,7 @@ export function preparedQuery(question: string): string {
     return "heir(X, share_of_predeceased_child)";
   }
   if (/\bdeceased\b/.test(q) || /\bdied\b/.test(q) || /\bdead\b/.test(q)) return "deceased(X)";
-  return "heir(X, Basis)";
+  return null;
 }
 
 function clean(raw: string): string {
@@ -58,7 +67,10 @@ export async function translateToQuery(
     return { kind: "error", message: "Ask a question first" };
   }
   if (!apiKey) {
-    return { kind: "query", text: preparedQuery(question), source: "offline" };
+    const text = preparedQuery(question);
+    return text === null
+      ? { kind: "refusal", message: REFUSAL_MESSAGE }
+      : { kind: "query", text, source: "offline" };
   }
 
   const preferred = (import.meta.env.VITE_GEMINI_MODEL as string | undefined) || DEFAULT_MODEL;
@@ -121,6 +133,7 @@ export async function translateToQuery(
     if (text === "") {
       return { kind: "error", message: "Translation returned an empty query" };
     }
+    if (/\bno_query\b/i.test(text)) return { kind: "refusal", message: REFUSAL_MESSAGE };
     return { kind: "query", text, source: "gemini" };
   }
 

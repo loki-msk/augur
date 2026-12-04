@@ -95,7 +95,7 @@ The key is read at build time and ends up in the static bundle. Restrict it to t
 
 ## Scope
 
-One program, one query, one proof. The demo has no cuts, no negation as failure and no arithmetic beyond comparison. It is not a Prolog IDE and not a theorem prover.
+One program, one query, one proof. The demo has no cuts, no negation as failure and no arithmetic beyond comparison. It is not a Prolog IDE and not a theorem prover. A question outside the program is refused, and a query that calls a predicate the program does not define is stopped before the solver runs.
 
 ## License
 
