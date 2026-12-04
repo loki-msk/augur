@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Dialog } from "./Dialog.js";
 import { PROVIDERS, hostOf, providerInfo, validateBaseUrl } from "../translator/providers.js";
 import type { ProviderConfig, ProviderId } from "../translator/providers.js";
 
@@ -67,48 +68,58 @@ export function useLlmConfig(): LlmState {
   };
 }
 
+const SHORT: Record<ProviderId, string> = { gemini: "Gemini", openai: "OpenAI", anthropic: "Claude", custom: "Other" };
 const REPO = "https://github.com/loki-msk/augur/blob/main/src/translator";
 
 export function KeyBox({ llm }: { llm: LlmState }) {
   const { saved, config, update, clear } = llm;
   const info = providerInfo(saved.id);
   const [touched, setTouched] = useState(false);
+  const [open, setOpen] = useState(false);
   const urlError = saved.id === "custom" && touched ? validateBaseUrl(saved.baseUrl) : null;
   const host = hostOf({ id: saved.id, baseUrl: saved.baseUrl });
   const active = config !== undefined;
 
   return (
-    <details className="settings">
-      <summary className="settings-bar">
-        <span className="settings-title">
-          Live AI translation <span className="dim">&middot; Optional</span>
+    <>
+      <button type="button" className="rulebook-bar" onClick={() => setOpen(true)}>
+        <span className="rulebook-text">
+          <b>Live AI translation</b>
+          <span className="dim opt"> &middot; Optional</span>
         </span>
         <span className={`mode${active ? " live" : ""}`}>
           <span className="mode-dot" aria-hidden="true" />
-          {active ? `Live AI translation \u00b7 ${providerInfo(config.id).label}` : "Offline translation"}
+          <span className="mode-text">{active ? providerInfo(config.id).label : "Offline translation"}</span>
         </span>
-        <span className="settings-caret" aria-hidden="true" />
-      </summary>
+        <span className="rulebook-action">{"\u270E"} Set up</span>
+      </button>
+      <Dialog open={open} onClose={() => setOpen(false)} title="Live AI translation" eyebrow="Optional" variant="drawer">
       <div className="settings-body">
         <p className="hint first">
           AUGUR works without a key, using prepared translations for the example questions. Add a
           key and a model translates any question you type. You still review the query before it runs.
         </p>
-        <div className="field-row">
-          <div className="field">
-            <label htmlFor="llm-provider">Provider</label>
-            <select
-              id="llm-provider"
-              value={saved.id}
-              onChange={e => update({ id: e.target.value as ProviderId })}
-            >
-              {PROVIDERS.map(p => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
+        <div className="field">
+          <span className="field-label" id="llm-provider-label">
+            Provider
+          </span>
+          <div className="seg" role="radiogroup" aria-labelledby="llm-provider-label">
+            {PROVIDERS.map(p => (
+              <button
+                type="button"
+                role="radio"
+                aria-checked={saved.id === p.id}
+                key={p.id}
+                className={`seg-btn${saved.id === p.id ? " on" : ""}`}
+                title={p.label}
+                onClick={() => update({ id: p.id })}
+              >
+                {SHORT[p.id]}
+              </button>
+            ))}
           </div>
+        </div>
+        <div className="field-row">
           <div className="field grow">
             <label htmlFor="llm-key">API key</label>
             <input
@@ -191,6 +202,7 @@ export function KeyBox({ llm }: { llm: LlmState }) {
           </li>
         </ul>
       </div>
-    </details>
+      </Dialog>
+    </>
   );
 }

@@ -55,6 +55,16 @@ export function lineDiff(original: string, current: string): LineChange[] {
   return out;
 }
 
+// Whether a what-if is about something the query mentions, by shared names only
+// (for example "dev" in both). This never runs the solver.
+export function mentions(w: { from: string }, query: string): boolean {
+  const words = (s: string) => new Set(s.toLowerCase().match(/[a-z][a-z0-9_]*/g) ?? []);
+  const q = words(query);
+  const head = /^[a-z][a-z0-9_]*/.exec(w.from.toLowerCase())?.[0];
+  for (const word of words(w.from)) if (word !== head && q.has(word)) return true;
+  return false;
+}
+
 // A one-click edit of the original program. `from` must appear in the original.
 export type WhatIf = {
   id: string;

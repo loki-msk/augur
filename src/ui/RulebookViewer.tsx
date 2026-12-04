@@ -24,7 +24,7 @@ export function RulebookBar({ def, clauseCount, modified, onOpen }: BarProps) {
         <span className="dim"> &middot; {clauseCount} clauses</span>
         {modified && <ModifiedBadge />}
       </span>
-      <span className="rulebook-action">View source &amp; what-if</span>
+      <span className="rulebook-action">{"\u270E"} View &amp; edit rules</span>
     </button>
   );
 }
@@ -124,20 +124,21 @@ function RulebookBody({
     <>
       <p className="hint first">
         These are the facts and rules the solver works from. A query cannot add to them, and the solver
-        only derives what these clauses entail. Edits stay in this tab and never change the fixture file.
+        only derives what these clauses entail. You can edit them here to ask "what if": edits stay in this
+        tab and never change the fixture file.
       </p>
       <div className="whatif-head">
         {modified && <ModifiedBadge />}
         <button
           type="button"
-          className="btn btn-quiet btn-sm"
+          className="btn-edit btn-edit-lg"
           aria-pressed={editing}
           onClick={() => {
             setDraft(source);
             setEditing(e => !e);
           }}
         >
-          {editing ? "Stop editing" : "Edit rules / What-if"}
+          {editing ? "Stop editing" : `\u270E Edit rules / What-if`}
         </button>
         {modified && (
           <button type="button" className="btn btn-quiet btn-sm" onClick={() => onApply(def.source)}>
@@ -145,6 +146,7 @@ function RulebookBody({
           </button>
         )}
       </div>
+      <p className="whatif-label">Try a what-if, or edit the rules yourself:</p>
       <WhatIfPresets def={def} current={source} modified={false} onApply={onApply} reprove={reprove} />
       {editing ? (
         <div className="editor">
@@ -184,7 +186,15 @@ function RulebookBody({
           </div>
         </div>
       ) : (
-        <SourceInspector source={source} clauses={clauses} file={modified ? `${def.file} (modified)` : def.file} />
+        <SourceInspector
+          source={source}
+          clauses={clauses}
+          file={modified ? `${def.file} (modified)` : def.file}
+          onEdit={() => {
+            setDraft(source);
+            setEditing(true);
+          }}
+        />
       )}
       <div className="scope">
         <h3>What this program can answer</h3>

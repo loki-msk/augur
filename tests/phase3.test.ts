@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { PROGRAMS } from "../src/programs/index.js";
-import { validateProgram } from "../src/programs/edit.js";
+import { mentions, validateProgram } from "../src/programs/edit.js";
 import { translateToQuery } from "../src/translator/toQuery.js";
 import { runQuery, validateQuery } from "../src/ui/runQuery.js";
 import { indicatorsOf } from "../src/ui/queryCheck.js";
@@ -95,5 +95,21 @@ describe("approval gate validation", () => {
     expect("error" in parseQuery("eligible(dev,")).toBe(true);
     const v = validateQuery("eligible(dev,", clausesOf("benefits"));
     expect(!v.ok && v.reason).toBe("syntax");
+  });
+});
+
+describe("what-if hints after a failure", () => {
+  it("suggests a preset only when the query names something the edit is about", () => {
+    const [estateIf] = program("estate").whatIfs;
+    const [benefitsIf] = program("benefits").whatIfs;
+    expect(mentions(benefitsIf, "eligible(dev, Why)")).toBe(true);
+    expect(mentions(benefitsIf, "eligible(cleo, Why)")).toBe(false);
+    expect(mentions(benefitsIf, "eligible(H, Why)")).toBe(false);
+    expect(mentions(estateIf, "heir(susan, Basis)")).toBe(true);
+    expect(mentions(estateIf, "heir(noah, Basis)")).toBe(false);
+  });
+  it("never counts the predicate name of the edited fact as a match", () => {
+    const [benefitsIf] = program("benefits").whatIfs;
+    expect(mentions(benefitsIf, "household(H, S, I)")).toBe(false);
   });
 });

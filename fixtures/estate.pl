@@ -1,4 +1,4 @@
-% The will. Read-only.
+% The will.
 % Mary died. Estate to her surviving children.
 % A dead child's share goes to their children.
 

@@ -17,7 +17,11 @@ export function QuestionPanel({ def, question, onQuestion, onAsk, message, outOf
       <h1 tabIndex={-1} id="ask-title" className="display">
         What would you like to know?
       </h1>
-      <p className="lede">Ask a question about the rules in this program.</p>
+      <p className="lede flow" aria-label="What you can do">
+        <b>Ask</b> <span aria-hidden="true">&rarr;</span> <b>Approve the query</b> <span aria-hidden="true">&rarr;</span>{" "}
+        <b>Inspect the proof</b> <span aria-hidden="true">&rarr;</span> <b>Change a fact</b>{" "}
+        <span aria-hidden="true">&rarr;</span> <b>Export a certificate</b>
+      </p>
 
       <label htmlFor="question" className="sr-only">
         Your question

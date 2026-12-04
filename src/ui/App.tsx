@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PROGRAMS } from "../programs/index.js";
-import { isModified, lineDiff, normalizeSource, validateProgram } from "../programs/edit.js";
+import { isModified, lineDiff, mentions, normalizeSource, validateProgram } from "../programs/edit.js";
+import { applyWhatIf } from "../programs/edit.js";
 import { buildCertificate, certificateFilename, inputPayload } from "../explanations/certificate.js";
 import type { CertificateInput } from "../explanations/certificate.js";
 import { lex } from "../engine/lexer.js";
@@ -365,6 +366,14 @@ export function App() {
     };
   }, [ran, def]);
   const ranModified = ran ? isModified(def.source, ran.source) : false;
+  // After a failure on the original rules: offer what-ifs that are about something the query names.
+  const tryHints =
+    ran && outcome === "not-proven" && !ranModified
+      ? def.whatIfs.flatMap(w => {
+          const next = mentions(w, ran.query) ? applyWhatIf(def.source, w) : null;
+          return next === null ? [] : [{ label: w.label, apply: () => applySource(next) }];
+        })
+      : [];
   const kindNote =
     outcome === "proven"
       ? "This is the engine's own record of the proof."
@@ -402,13 +411,15 @@ export function App() {
               live={llm.config !== undefined}
               liveLabel={liveLabel}
             />
-            <KeyBox llm={llm} />
-            <RulebookBar
-              def={def}
-              clauseCount={programClauses.length}
-              modified={modified}
-              onOpen={() => setRulebookOpen(true)}
-            />
+            <div className="tools-row">
+              <RulebookBar
+                def={def}
+                clauseCount={programClauses.length}
+                modified={modified}
+                onOpen={() => setRulebookOpen(true)}
+              />
+              <KeyBox llm={llm} />
+            </div>
           </>
         )}
 
@@ -444,6 +455,9 @@ export function App() {
               modified={ranModified}
               cert={cert}
               onExport={() => cert && downloadText(cert.filename, cert.markdown)}
+              onWhatIf={() => setRulebookOpen(true)}
+              onResetRules={() => applySource(def.source)}
+              hints={tryHints}
               labels={solutionLabels}
               index={index}
               more={truncated}

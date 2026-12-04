@@ -11,6 +11,8 @@ type Props = {
   file?: string;
   // Fills its parent and scrolls on its own, or grows to its content.
   fill?: boolean;
+  // When given, the header offers an Edit button instead of the read-only tag.
+  onEdit?: () => void;
 };
 
 const TOKEN = /([A-Z_][A-Za-z0-9_]*)|(:-)|([a-z][A-Za-z0-9_]*)(?=\()|(\d+)/g;
@@ -36,7 +38,7 @@ function Code({ text }: { text: string }) {
 
 // The program text, read-only. Facts and rules are marked in the gutter, and the
 // clause behind the selected proof step is highlighted and scrolled into view.
-export function SourceInspector({ source, clauses, highlight, file, fill = false }: Props) {
+export function SourceInspector({ source, clauses, highlight, file, fill = false, onEdit }: Props) {
   const lines = useMemo(() => source.replace(/\s+$/, "").split("\n"), [source]);
   const kinds = useMemo(() => {
     const map = new Map<number, "fact" | "rule">();
@@ -62,7 +64,13 @@ export function SourceInspector({ source, clauses, highlight, file, fill = false
         <span className="source-legend">
           <span className="lg lg-fact">fact</span>
           <span className="lg lg-rule">rule</span>
-          <span className="source-ro">read-only</span>
+          {onEdit ? (
+            <button type="button" className="btn-edit" onClick={onEdit}>
+              {"\u270E"} Edit
+            </button>
+          ) : (
+            <span className="source-ro">read-only</span>
+          )}
         </span>
       </div>
       <div className="source-code" ref={box} tabIndex={0} role="region" aria-label="Program source, read-only">

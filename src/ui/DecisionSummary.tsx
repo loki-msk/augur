@@ -40,14 +40,6 @@ export function ExecutionMetadata({ meta }: { meta: Meta }) {
         <dd>{meta.solutions}</dd>
       </div>
       <div className="meta-item">
-        <dt>Steps</dt>
-        <dd>{meta.steps}</dd>
-      </div>
-      <div className="meta-item">
-        <dt>Engine</dt>
-        <dd>Deterministic</dd>
-      </div>
-      <div className="meta-item">
         <dt>Translation</dt>
         <dd>{meta.translation}</dd>
       </div>
@@ -56,7 +48,7 @@ export function ExecutionMetadata({ meta }: { meta: Meta }) {
         <dd>{meta.ruleset}</dd>
       </div>
       <div className="meta-item meta-det">
-        <dt>Determinism</dt>
+        <dt>Engine &middot; deterministic</dt>
         <dd title="The proof run makes no network request and uses no model. Only the optional translation step can.">
           0 network calls &middot; 0 LLM tokens for proof &middot; {meta.steps} steps
         </dd>
@@ -115,10 +107,13 @@ type Props = {
   modified: boolean;
   cert: { digest: string; markdown: string; filename: string } | null;
   onExport: () => void;
+  onWhatIf: () => void;
+  onResetRules: () => void;
+  hints: Array<{ label: string; apply: () => void }>;
 };
 
 // The result is the hero. Every string here is produced from the solver's output.
-export function DecisionSummary({ outcome, decision, meta, labels, index, more, onSelect, onReset, onInspect, note, modified, cert, onExport }: Props) {
+export function DecisionSummary({ outcome, decision, meta, labels, index, more, onSelect, onReset, onInspect, note, modified, cert, onExport, onWhatIf, onResetRules, hints }: Props) {
   const status = STATUS[outcome];
   return (
     <section className={`card card-hero decision ${status.cls}`} aria-labelledby="decision-title">
@@ -132,10 +127,23 @@ export function DecisionSummary({ outcome, decision, meta, labels, index, more, 
       <p className="lede">{decision.explanation}</p>
       {modified && (
         <p className="sum-note">
-          <ModifiedBadge /> This result comes from an edited ruleset, not the original fixture.
+          <ModifiedBadge /> This result comes from an edited ruleset, not the original fixture.{" "}
+          <button type="button" className="linkbtn" onClick={onResetRules}>
+            Reset to original
+          </button>
         </p>
       )}
       {note && <p className="sum-note">{note}</p>}
+      {hints.length > 0 && (
+        <p className="try-hint">
+          <span>Why not? Change a fact and re-prove:</span>
+          {hints.map(h => (
+            <button type="button" key={h.label} className="btn-edit" onClick={h.apply}>
+              {"\u270E"} {h.label}
+            </button>
+          ))}
+        </p>
+      )}
       <ExecutionMetadata meta={meta} />
       {outcome === "proven" && labels.length > 1 && (
         <SolutionSelector labels={labels} index={index} onSelect={onSelect} more={more} />
@@ -144,7 +152,10 @@ export function DecisionSummary({ outcome, decision, meta, labels, index, more, 
         <button type="button" className="btn btn-primary" onClick={onInspect}>
           Inspect the proof
         </button>
-        <button type="button" className="btn btn-quiet" onClick={onExport} disabled={cert === null}>
+        <button type="button" className="btn btn-outline" onClick={onWhatIf}>
+          {"\u270E"} What-if
+        </button>
+        <button type="button" className="btn btn-outline" onClick={onExport} disabled={cert === null}>
           Export proof certificate
         </button>
         <button type="button" className="btn btn-quiet" onClick={onReset}>

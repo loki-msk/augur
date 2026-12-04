@@ -180,7 +180,7 @@ Live provider calls are not part of the test suite: tests mock `fetch`. Gemini w
 ## Live AI translation and API keys
 The app works with no key. Offline mode uses prepared translations for the example questions, and the badge says "offline translation". The solver is identical either way.
 
-To let a model translate any question, open **Want live AI translation?**, choose a provider and paste a key.
+To let a model translate any question, open **Live AI translation** (**Set up**, in the drawer beside the rulebook), choose a provider and paste a key.
 
 | Provider | Default model | Key from |
 |---|---|---|

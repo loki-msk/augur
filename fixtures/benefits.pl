@@ -1,4 +1,4 @@
-% A housing benefit rule. Read-only.
+% A housing benefit rule.
 % A household qualifies if its income is under the limit for its size,
 % or if it includes a person with a disability and its income is under the higher limit.
 household(ana, 1, 1800).

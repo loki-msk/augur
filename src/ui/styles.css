@@ -2365,3 +2365,182 @@ ol.chips {
 .meta-det {
   flex-basis: 100%;
 }
+
+.btn-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 32px;
+  padding: 0 var(--s3);
+  background: var(--gold-wash);
+  border: 1px solid var(--line-gold);
+  border-radius: 999px;
+  color: var(--gold);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--fast), color var(--fast);
+}
+.btn-edit:hover {
+  background: var(--gold-wash-2);
+  color: var(--text);
+}
+.btn-edit[aria-pressed="true"] {
+  background: var(--gold);
+  color: var(--bg);
+}
+.btn-edit-lg {
+  min-height: 38px;
+  padding: 0 var(--s4);
+  font-size: 14px;
+}
+.whatif-label {
+  margin: var(--s3) 0 var(--s2);
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.flow {
+  font-size: 15px;
+  color: var(--text-2);
+}
+.flow b {
+  color: var(--text);
+  font-weight: 600;
+}
+.tools-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s3);
+  align-items: start;
+}
+.tools-row .settings[open] {
+  grid-column: 1 / -1;
+}
+.tools-row .rulebook-bar {
+  min-height: 100%;
+}
+.rulebook-action {
+  color: var(--gold) !important;
+  font-weight: 600;
+}
+.btn-outline {
+  background: var(--gold-wash);
+  border: 1px solid var(--line-gold);
+  color: var(--gold);
+}
+.btn-outline:hover:not(:disabled) {
+  background: var(--gold-wash-2);
+  color: var(--text);
+}
+.btn-outline:disabled {
+  opacity: 0.5;
+}
+.try-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  margin: var(--s4) 0 0;
+  padding: var(--s3) var(--s4);
+  border: 1px dashed var(--line-gold);
+  border-radius: var(--r-md);
+  background: var(--gold-wash);
+  color: var(--text-2);
+  font-size: 14px;
+}
+.meta-det {
+  flex-basis: auto;
+  flex: 1 1 auto;
+}
+@media (max-width: 760px) {
+  .tools-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Short laptop screens: keep the trust boundary in view on the question screen. */
+@media (min-width: 761px) and (max-height: 820px) {
+  .card-hero {
+    padding: var(--s5) var(--s6);
+  }
+  .program-card {
+    min-height: 52px;
+    padding: var(--s2) var(--s4);
+  }
+  .question-input {
+    min-height: 64px;
+  }
+  .examples {
+    margin-top: var(--s4);
+    padding-top: var(--s3);
+  }
+}
+
+.dialog .settings-body {
+  padding: 0;
+  border-top: 0;
+}
+.tools-row .rulebook-bar .mode {
+  margin-left: auto;
+}
+
+/* Bars never wrap their labels; on narrow screens the long parts give way. */
+.rulebook-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.rulebook-action,
+.rulebook-bar .mode,
+.rulebook-text b {
+  white-space: nowrap;
+}
+.rulebook-bar .mode,
+.rulebook-action {
+  flex: none;
+}
+@media (max-width: 520px) {
+  .rulebook-bar .opt,
+  .rulebook-bar .mode-text {
+    display: none;
+  }
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.seg {
+  display: flex;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+.seg-btn {
+  flex: 1 1 0;
+  min-width: 84px;
+  min-height: 40px;
+  padding: 0 var(--s3);
+  background: var(--bg);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  font-size: 14px;
+  cursor: pointer;
+  transition: border-color var(--fast), color var(--fast), background var(--fast);
+}
+.seg-btn:hover {
+  border-color: var(--gold-muted);
+  color: var(--text);
+}
+.seg-btn.on {
+  background: var(--gold-wash-2);
+  border-color: var(--gold);
+  color: var(--gold);
+  font-weight: 600;
+}
