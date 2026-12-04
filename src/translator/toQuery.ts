@@ -53,6 +53,11 @@ const ESTATE_HINTS = [
 // real queries. Anything else is declined (null).
 export function preparedQuery(question: string): string | null {
   const q = question.toLowerCase();
+  // Negation or a comparison between people cannot be expressed by these patterns.
+  // Answering with the first name found would run a different question than the one asked.
+  if (/\b(not|never|nobody|no one|instead|except|besides|without|neither|nor|rather)\b|n't/.test(q)) return null;
+  const people = ["noah", "emma", "john", "robert"].filter(n => new RegExp(`\\b${n}\\b`).test(q));
+  if (people.length > 1) return null;
   if (/\bnoah\b/.test(q)) return "heir(noah, Basis)";
   if (/\bemma\b/.test(q)) return "heir(emma, Basis)";
   if (/\bjohn\b/.test(q)) return "heir(john, Basis)";
@@ -95,6 +100,7 @@ function clean(raw: string): string {
 
 const REQUEST_TIMEOUT_MS = 20_000;
 const MAX_QUERY_CHARS = 500;
+export const MAX_QUESTION_CHARS = 1000;
 
 function statusMessage(status: number, host: string): string {
   if (status === 401 || status === 403) return `${host} rejected the key (status ${status})`;
@@ -115,6 +121,9 @@ export async function translateToQuery(
 ): Promise<TranslateResult> {
   if (!question.trim()) {
     return { kind: "error", message: "Ask a question first" };
+  }
+  if (question.length > MAX_QUESTION_CHARS) {
+    return { kind: "error", message: `A question is limited to ${MAX_QUESTION_CHARS} characters` };
   }
   const config: ProviderConfig | undefined =
     typeof auth === "string" ? { id: "gemini", apiKey: auth } : auth;

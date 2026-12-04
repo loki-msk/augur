@@ -1,5 +1,5 @@
 import type { Term, Substitution } from "./terms.js";
-import { extendSubst, walkTerm } from "./terms.js";
+import { MAX_TERM_NODES, TermTooLarge, extendSubst, walkTerm } from "./terms.js";
 
 export function unify(a: Term, b: Term, subst: Substitution): Substitution | null {
   const walkedA = walkTerm(a, subst);
@@ -57,7 +57,13 @@ export function unify(a: Term, b: Term, subst: Substitution): Substitution | nul
   return null;
 }
 
-function occursCheck(varId: number, term: Term, subst: Substitution): boolean {
+function occursCheck(
+  varId: number,
+  term: Term,
+  subst: Substitution,
+  budget: { n: number } = { n: MAX_TERM_NODES }
+): boolean {
+  if (--budget.n < 0) throw new TermTooLarge();
   const walked = walkTerm(term, subst);
 
   if (walked.kind === "var") {
@@ -65,7 +71,7 @@ function occursCheck(varId: number, term: Term, subst: Substitution): boolean {
   }
 
   if (walked.kind === "compound") {
-    return walked.args.some(arg => occursCheck(varId, arg, subst));
+    return walked.args.some(arg => occursCheck(varId, arg, subst, budget));
   }
 
   return false;

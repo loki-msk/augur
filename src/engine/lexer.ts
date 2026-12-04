@@ -67,6 +67,11 @@ export function lex(source: string): { tokens: Token[]; errors: LexError[] } {
         advance();
       }
       if (pos < source.length) advance(); // consume closing quote
+      else errors.push({ message: "Unterminated quoted atom", line: startLine, col: startCol });
+      // Control and bidi characters can make the displayed query differ from what runs.
+      if (/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/.test(text)) {
+        errors.push({ message: "Quoted atom contains a control or direction character", line: startLine, col: startCol });
+      }
       tokens.push({ kind: "atom", text, line: startLine, col: startCol });
       continue;
     }

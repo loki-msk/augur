@@ -114,19 +114,32 @@ export function walkTerm(term: Term, subst: Substitution): Term {
   return current;
 }
 // applySubst: fully substitute all variables, producing a ground-or-partial term
-export function applySubst(term: Term, subst: Substitution): Term {
+// Thrown when expanding a term would exceed MAX_TERM_NODES. Shared variables are
+// expanded as a tree, so a short chain like A=f(B,B), B=f(C,C), ... doubles per goal.
+export class TermTooLarge extends Error {
+  constructor() {
+    super("TERM_TOO_LARGE");
+  }
+}
+export const MAX_TERM_NODES = 10_000;
+
+export function applySubst(
+  term: Term,
+  subst: Substitution,
+  budget: { n: number } = { n: MAX_TERM_NODES }
+): Term {
+  if (--budget.n < 0) throw new TermTooLarge();
   const walked = walkTerm(term, subst);
-  
   if (walked.kind === "compound") {
     return {
       kind: "compound",
       name: walked.name,
-      args: walked.args.map(arg => applySubst(arg, subst))
+      args: walked.args.map(arg => applySubst(arg, subst, budget))
     };
   }
-  
   return walked;
 }
+
 
 // displayTerm: like termToString, but keeps the variable's written name and
 // drops the internal id, so a proof reads like its source.

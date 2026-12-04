@@ -1,5 +1,5 @@
 import type { Clause, Solution, Step, Substitution, Term } from "./terms.js";
-import { applySubst, termToString } from "./terms.js";
+import { TermTooLarge, applySubst, termToString } from "./terms.js";
 import { unify } from "./unify.js";
 
 // Three distinct outcomes, never conflated:
@@ -144,6 +144,7 @@ export function solve(
     },
   ];
 
+  try {
   while (stack.length > 0) {
     const frame = stack.pop()!;
 
@@ -151,7 +152,13 @@ export function solve(
     if (frame.goals.length === 0) {
       const bindings: Record<string, string> = {};
       for (const [name, v] of queryVars) {
-        bindings[name] = termToString(applySubst(v, frame.subst));
+        // defineProperty, because `bindings["__proto__"] = ...` is silently ignored.
+        Object.defineProperty(bindings, name, {
+          value: termToString(applySubst(v, frame.subst)),
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
       }
       solutions.push({
         bindings,
@@ -240,6 +247,12 @@ export function solve(
     }
   }
 
+  } catch (e) {
+    // A term that would expand past the size budget is treated like the step limit:
+    // the search did not finish, so it is reported as incomplete, never as a "no".
+    if (e instanceof TermTooLarge) return { kind: "limit", stepsUsed: steps, solutions };
+    throw e;
+  }
   if (solutions.length > 0) return { kind: "solutions", solutions };
   return {
     kind: "solutions",

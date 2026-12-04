@@ -84,6 +84,9 @@ export function validateBaseUrl(raw: string | undefined): string | null {
   if (url.username !== "" || url.password !== "") {
     return "Do not put credentials in the URL. Use the key field.";
   }
+  if (url.search !== "" || url.hash !== "") {
+    return "The endpoint must not contain a query string or fragment.";
+  }
   if (url.protocol === "https:" || (url.protocol === "http:" && local)) return null;
   return "The endpoint must use https (http is allowed only for localhost).";
 }
