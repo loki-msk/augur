@@ -82,7 +82,7 @@ VITE_GEMINI_KEY=your-key
 
 Without a key the app still runs. It uses prepared translations for the example questions and the badge in the UI says "prepared example". The solver is identical either way.
 
-The key is read at build time and ends up in the static bundle. Restrict it to the demo origin in Google AI Studio and do not reuse it.
+The deployed demo ships no key. Visitors can paste their own Gemini key under "Use your own Gemini key" and it stays in that browser tab. A key in `.env.local` is read at build time and ends up in the bundle, so use it for local dev only.
 
 ## Tests
 

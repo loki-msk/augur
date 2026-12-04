@@ -9,6 +9,7 @@ import { displayTerm } from "../engine/terms.js";
 import type { Solution, Term } from "../engine/terms.js";
 import { preparedQuery, translateToQuery } from "../translator/toQuery.js";
 import { checkQuery } from "./queryCheck.js";
+import { parseQuery } from "./parseQuery.js";
 import { REFUSAL_MESSAGE } from "../translator/toQuery.js";
 import { Answer } from "./Answer.js";
 import { explainStep } from "./explain.js";
@@ -20,7 +21,7 @@ type Source = "gemini" | "offline";
 
 const DEFAULT_MAX_STEPS = 10_000;
 const MAX_SOLUTIONS = 50;
-const QUERY_PREFIX = "q :- ";
+
 
 const DEFAULT_QUESTION =
   "Mary has died. Her will leaves the estate to her surviving children, and if a child died before her, that child's share passes to their children. Who inherits?";
@@ -31,25 +32,6 @@ const EXAMPLES = [
   "What does Susan's line receive?",
 ];
 
-// Parses query text by wrapping it as the body of a rule, so the engine parser is reused.
-function parseQuery(text: string): { goals: Term[] } | { error: string } {
-  const body = text.trim().replace(/\.$/, "").trim();
-  if (body === "") return { error: "Enter a query first." };
-
-  const { tokens, errors: lexErrors } = lex(QUERY_PREFIX + body + ".");
-  const { clauses, errors: parseErrors } = parse(tokens);
-  const errors = [...lexErrors, ...parseErrors];
-  if (errors.length > 0 || clauses.length !== 1) {
-    const e = errors[0];
-    // Columns are shifted by the wrapper prefix on line 1.
-    return {
-      error: e
-        ? `${e.message} (column ${Math.max(1, e.col - QUERY_PREFIX.length)})`
-        : "Could not parse the query.",
-    };
-  }
-  return { goals: clauses[0].body };
-}
 
 // The deepest failing goal is the wall the search hit; it explains the failure
 // better than any prose we could hardcode.
@@ -74,7 +56,26 @@ function predicateOf(goals: Term[]): string | null {
 }
 
 export function App() {
-  const apiKey = import.meta.env.VITE_GEMINI_KEY as string | undefined;
+  // A key from .env.local works in local dev. On the deployed site the visitor
+  // supplies their own, kept in sessionStorage for this tab only.
+  const [userKey, setUserKey] = useState<string>(() => {
+    try {
+      return sessionStorage.getItem("augur.geminiKey") ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const apiKey = (import.meta.env.VITE_GEMINI_KEY as string | undefined) || userKey || undefined;
+  const saveKey = (value: string) => {
+    const v = value.trim();
+    setUserKey(v);
+    try {
+      if (v) sessionStorage.setItem("augur.geminiKey", v);
+      else sessionStorage.removeItem("augur.geminiKey");
+    } catch {
+      /* storage unavailable: the key lasts until reload */
+    }
+  };
 
   const program = useMemo(() => parse(lex(estateSource).tokens), []);
   const programClauses = program.clauses;
@@ -230,6 +231,18 @@ export function App() {
                 solver written from scratch, with no Prolog library, derives the answer and keeps
                 the proof.
               </p>
+              <details className="hint">
+                <summary>Use your own Gemini key (optional)</summary>
+                <input
+                  type="password"
+                  aria-label="Gemini API key"
+                  placeholder="Paste a key to enable live translation"
+                  value={userKey}
+                  onChange={e => saveKey(e.target.value)}
+                  autoComplete="off"
+                />
+                <p>Kept in this tab only and sent only to Google. Without one, prepared translations are used.</p>
+              </details>
               <div className="chips" aria-label="Example questions">
                 {EXAMPLES.map(q => (
                   <button type="button" key={q} className="chip" onClick={() => ask(q)}>
