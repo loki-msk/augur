@@ -1,35 +1,47 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PROGRAMS } from "../programs/index.js";
 import { lex } from "../engine/lexer.js";
 import { parse } from "../engine/parser.js";
 import type { SolveResult } from "../engine/resolve.js";
-import { buildTree, findClauseText } from "../engine/trace.js";
+import { buildTree } from "../engine/trace.js";
 import type { TraceNode } from "../engine/trace.js";
 import type { Term } from "../engine/terms.js";
 import { offlineQuery, translateToQuery } from "../translator/toQuery.js";
-import { Answer } from "./Answer.js";
-import { explainStep } from "../explanations/step.js";
-import { summarize } from "../explanations/summary.js";
-import { DEFAULT_MAX_STEPS, MAX_SOLUTIONS, runQuery } from "./runQuery.js";
-import { Program } from "./Program.js";
-import { Summary } from "./Summary.js";
-import { Tree } from "./Tree.js";
-import { Workflow } from "./Workflow.js";
-import { KeyBox, useLlmConfig } from "./KeyBox.js";
+import { providerInfo } from "../translator/providers.js";
 import type { ProviderId } from "../translator/providers.js";
+import { failureDecision, incompleteDecision, solutionLabel, successDecision } from "../explanations/answer.js";
+import { summarize } from "../explanations/summary.js";
+import type { DecisionSummary as Summary } from "../explanations/summary.js";
+import { DEFAULT_MAX_STEPS, MAX_SOLUTIONS, runQuery } from "./runQuery.js";
+import { About } from "./About.js";
+import { AppHeader } from "./AppHeader.js";
+import { DecisionSummary } from "./DecisionSummary.js";
+import type { Outcome } from "./DecisionSummary.js";
+import { Evidence } from "./Evidence.js";
+import { KeyBox, useLlmConfig } from "./KeyBox.js";
+import { ProgramSelector } from "./ProgramSelector.js";
+import { ProofExplorer } from "./ProofExplorer.js";
+import { QuestionPanel } from "./QuestionPanel.js";
+import { QueryReview } from "./QueryReview.js";
+import { RulebookBar, RulebookViewer } from "./RulebookViewer.js";
+import { TrustBoundary } from "./TrustBoundary.js";
+import { WorkflowStepper } from "./WorkflowStepper.js";
+import { flatten } from "./Tree.js";
+import { prefersReducedMotion } from "./scroll.js";
 
 type Phase = "idle" | "translating" | "confirming" | "results";
 type Source = ProviderId | "offline";
 type Ran = { query: string; goals: Term[]; result: SolveResult };
 
-// Path of nodes from the root down to the node with this id, or null.
-function pathTo(root: TraceNode, id: number): TraceNode[] | null {
-  if (root.id === id) return [root];
-  for (const child of root.children) {
-    const rest = pathTo(child, id);
-    if (rest) return [root, ...rest];
-  }
-  return null;
+function failedStepIds(summary: Summary): number[] {
+  const ids: number[] = [];
+  const walk = (r: Summary["rules"][number]) => {
+    if (r.status === "failed" && r.stepId !== undefined) ids.push(r.stepId);
+    r.details?.forEach(walk);
+  };
+  summary.rules.forEach(walk);
+  summary.blocks.forEach(walk);
+  return ids;
 }
 
 export function App() {
@@ -40,7 +52,7 @@ export function App() {
   const programClauses = program.clauses;
 
   const [phase, setPhase] = useState<Phase>("idle");
-  const [question, setQuestion] = useState(PROGRAMS[0].defaultQuestion);
+  const [question, setQuestion] = useState(PROGRAMS[0].examples[0]);
   const [queryText, setQueryText] = useState("");
   const [source, setSource] = useState<Source | null>(null);
   // An error or a note shown with the current panel.
@@ -49,10 +61,13 @@ export function App() {
   const [outOfScope, setOutOfScope] = useState<string | null>(null);
   const [rejected, setRejected] = useState(false);
   const [ran, setRan] = useState<Ran | null>(null);
+  const [runId, setRunId] = useState(0);
   const [index, setIndex] = useState(0);
-  const [selected, setSelected] = useState<TraceNode | null>(null);
-  const [openIds, setOpenIds] = useState<ReadonlySet<number>>(new Set());
+  const [picked, setPicked] = useState<number | null>(null);
+  const [rulebookOpen, setRulebookOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const pending = useRef<AbortController | null>(null);
+  const firstRender = useRef(true);
 
   const cancelPending = () => {
     pending.current?.abort();
@@ -64,7 +79,7 @@ export function App() {
     setQuestion(text);
     setMessage(null);
     setOutOfScope(null);
-    setSelected(null);
+    setPicked(null);
     if (text.trim() === "") {
       setMessage("Type a question first.");
       return;
@@ -112,9 +127,9 @@ export function App() {
     setMessage(null);
     setRejected(false);
     setRan({ query: queryText.trim(), goals: out.goals, result: out.result });
+    setRunId(n => n + 1);
     setIndex(0);
-    setSelected(null);
-    setOpenIds(new Set());
+    setPicked(null);
     setPhase("results");
   };
 
@@ -131,7 +146,7 @@ export function App() {
     setMessage(null);
     setOutOfScope(null);
     setRejected(false);
-    setSelected(null);
+    setPicked(null);
     setQueryText("");
     setRan(null);
   };
@@ -141,19 +156,13 @@ export function App() {
     if (!next || next.id === programId) return;
     reset();
     setProgramId(next.id);
-    setQuestion(next.defaultQuestion);
+    setQuestion(next.examples[0]);
   };
 
   const result = ran?.result ?? null;
   const solutions = result?.solutions ?? [];
-  const outcome =
-    result === null
-      ? null
-      : result.kind === "limit"
-        ? ("incomplete" as const)
-        : result.solutions.length > 0
-          ? ("proven" as const)
-          : ("not-proven" as const);
+  const outcome: Outcome | null =
+    result === null ? null : result.kind === "limit" ? "incomplete" : result.solutions.length > 0 ? "proven" : "not-proven";
 
   const tree = useMemo(() => {
     if (!result) return null;
@@ -164,6 +173,12 @@ export function App() {
     }
     return null;
   }, [result, index]);
+
+  const nodes = useMemo(() => {
+    const map = new Map<number, TraceNode>();
+    if (tree) flatten(tree).forEach(n => map.set(n.id, n));
+    return map;
+  }, [tree]);
 
   const summary = useMemo(
     () =>
@@ -179,46 +194,75 @@ export function App() {
     [ran, index]
   );
 
-  const handleSelect = useCallback((node: TraceNode) => setSelected(node), []);
+  // What the explorer shows before the user picks anything: the failed predicate for a
+  // failure, the first step of the proof for a success, otherwise the query.
+  const defaultId = useMemo(() => {
+    if (!tree || !summary) return null;
+    if (outcome === "not-proven") {
+      const fromSummary = failedStepIds(summary).find(id => nodes.get(id)?.result === "fail");
+      if (fromSummary !== undefined) return fromSummary;
+      const lastFail = [...nodes.values()].reverse().find(n => n.result === "fail");
+      return lastFail ? lastFail.id : tree.id;
+    }
+    if (outcome === "proven") return tree.children[0]?.id ?? tree.id;
+    return tree.id;
+  }, [tree, summary, outcome, nodes]);
+  const selectedId = picked !== null && nodes.has(picked) ? picked : defaultId;
+
   const go = (i: number) => {
     setIndex(i);
-    setSelected(null);
-    setOpenIds(new Set());
+    setPicked(null);
   };
 
-  // From the summary into the proof: select the node and open its ancestors.
+  const scrollToProof = () => {
+    document
+      .getElementById("proof")
+      ?.scrollIntoView?.({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  };
+
+  // From the evidence into the proof: select the node and bring the explorer into view.
   const showInProof = (stepId: number) => {
-    if (!tree) return;
-    const path = pathTo(tree, stepId);
-    if (!path) return;
-    setOpenIds(new Set(path.map(n => n.id)));
-    setSelected(path[path.length - 1]);
-    document.getElementById("proof")?.scrollIntoView?.({ block: "start" });
+    if (!nodes.has(stepId)) return;
+    setPicked(stepId);
+    scrollToProof();
   };
 
-  const clauseText = selected ? findClauseText(selected) : null;
-  const highlight =
-    selected && selected.sourceLine !== null
-      ? { start: selected.sourceLine, end: selected.sourceEndLine ?? selected.sourceLine }
-      : null;
-  const stepsShown = proven(outcome) ? (solutions[index]?.steps.length ?? 0) : (tree ? countSteps(tree) : 0);
+  // Move keyboard focus to the new screen's heading, and start each screen at the top.
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    window.scrollTo({ top: 0 });
+    document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true });
+  }, [phase]);
+
   const truncated = result?.kind === "solutions" && result.truncated === true;
-  const headPredicate = predicateOf(ran?.goals ?? []);
+  const solutionLabels = useMemo(() => solutions.map(solutionLabel), [solutions]);
+  const stepsShown =
+    outcome === "proven" ? (solutions[index]?.steps.length ?? 0) : tree ? flatten(tree).filter(n => n.id >= 0).length : 0;
+  const sourceLabel = source && source !== "offline" ? providerInfo(source).label : "Offline";
+  const liveLabel = llm.config ? providerInfo(llm.config.id).label : "";
+
+  const decision =
+    outcome === "proven" && solutions[index]
+      ? successDecision(solutions[index])
+      : outcome === "incomplete"
+        ? incompleteDecision()
+        : failureDecision(ran?.goals ?? []);
+
+  const kindNote =
+    outcome === "proven"
+      ? "This is the engine's own record of the proof."
+      : outcome === "not-proven"
+        ? "This is the failed search. Each failed branch is a clause the engine tried and could not use."
+        : "This is the partial trace.";
 
   return (
     <div className="shell">
-      <header className="masthead">
-        <div className="brand">
-          AUG<em>U</em>R
-        </div>
-        <div className="tagline">
-          <strong>From natural-language questions to verifiable logical proofs.</strong>
-          <br />
-          AI translates. Logic decides. You inspect the proof.
-        </div>
-      </header>
+      <AppHeader onAbout={() => setAboutOpen(true)} />
 
-      <Workflow
+      <WorkflowStepper
         state={{
           phase,
           source,
@@ -228,340 +272,94 @@ export function App() {
         }}
       />
 
-      <div className="grid">
-        <div>
-          {program.errors.length > 0 && (
-            <p className="error">Program error: {program.errors[0].message}</p>
-          )}
-          <div className="picker" role="tablist" aria-label="Program">
-            <span className="picker-label">Program</span>
-            {PROGRAMS.map(p => (
-              <button
-                type="button"
-                role="tab"
-                aria-selected={p.id === programId}
-                key={p.id}
-                className={`chip${p.id === programId ? " on" : ""}`}
-                onClick={() => switchProgram(p.id)}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
+      <main>
+        {program.errors.length > 0 && <p className="error">Program error: {program.errors[0].message}</p>}
 
-          {phase === "idle" && (
-            <section className="panel">
-              <p className="eyebrow">Step 1 - the question</p>
-              <h2>{def.heading}</h2>
-              <label htmlFor="question">In plain English</label>
-              <textarea
-                id="question"
-                value={question}
-                onChange={e => setQuestion(e.target.value)}
-                rows={4}
-              />
-              {message && (
-                <p className="error" role="alert">
-                  {message}
-                </p>
-              )}
-              {outOfScope && (
-                <div className="notice" role="alert">
-                  <strong>Outside the scope of this program.</strong>
-                  <p>{outOfScope}</p>
-                  <p>No query was generated and nothing was executed.</p>
-                </div>
-              )}
-              <div className="row" style={{ marginTop: 14 }}>
-                <button type="button" className="btn" onClick={() => ask(question)}>
-                  Ask AUGUR
-                </button>
-                <span className="badge">{llm.config ? "live translation" : "offline translation"}</span>
-              </div>
-              <p className="hint">
-                {llm.config
-                  ? "A model turns the question into one query. You review it before anything runs. A solver written from scratch, with no Prolog library, derives the answer and keeps the proof."
-                  : "No model is called. Prepared translations cover the example questions. You review the query before anything runs. A solver written from scratch derives the answer and keeps the proof."}
-              </p>
-              <KeyBox llm={llm} />
-              <div className="chips" aria-label="Example questions">
-                {def.examples.map(q => (
-                  <button type="button" key={q} className="chip" onClick={() => ask(q)}>
-                    {q}
-                  </button>
-                ))}
-              </div>
-              <details className="scope">
-                <summary>Supported by this program</summary>
-                <div className="scope-grid">
-                  <div>
-                    <h3>It can answer</h3>
-                    <ul>
-                      {def.supports.map(s => (
-                        <li key={s}>{s}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div>
-                    <h3>It cannot answer</h3>
-                    <ul>
-                      {def.outside.map(s => (
-                        <li key={s}>{s}</li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-                <h3>Predicates a query may use</h3>
-                <ul className="preds">
-                  {def.predicates.map(p => (
-                    <li key={p.signature}>
-                      <code>{p.signature}</code> {p.meaning}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            </section>
-          )}
+        {phase === "idle" && (
+          <>
+            <ProgramSelector programs={PROGRAMS} value={programId} onChange={switchProgram} />
+            <QuestionPanel
+              def={def}
+              question={question}
+              onQuestion={setQuestion}
+              onAsk={ask}
+              message={message}
+              outOfScope={outOfScope}
+              live={llm.config !== undefined}
+              liveLabel={liveLabel}
+            />
+            <KeyBox llm={llm} />
+            <RulebookBar def={def} clauseCount={programClauses.length} onOpen={() => setRulebookOpen(true)} />
+          </>
+        )}
 
-          {phase === "translating" && (
-            <section className="panel" aria-busy="true">
-              <p className="eyebrow">Step 2 - translation</p>
-              <h2>
-                <span className="spinner" />
-                Writing one query.
-              </h2>
-              <p className="hint">
-                The model sees the program and the question. It returns a single line of Prolog, or
-                nothing at all. It does not see any answer.
-              </p>
-              <div className="row" style={{ marginTop: 14 }}>
-                <button type="button" className="btn btn-ghost" onClick={reset}>
-                  Cancel
-                </button>
-              </div>
-            </section>
-          )}
+        {(phase === "translating" || phase === "confirming") && (
+          <QueryReview
+            phase={phase}
+            question={question}
+            queryText={queryText}
+            onQuery={editQuery}
+            source={source}
+            sourceLabel={sourceLabel}
+            message={message}
+            rejected={rejected}
+            onRun={run}
+            onBack={reset}
+          />
+        )}
 
-          {phase === "confirming" && (
-            <section className="panel">
-              <p className="eyebrow">Step 2 - review the query</p>
-              <h2>{source === "offline" ? "A prepared translation." : "The model wrote one line."}</h2>
-              <label htmlFor="query">Query to run (editable)</label>
-              <input
-                id="query"
-                className="querybox"
-                value={queryText}
-                onChange={e => editQuery(e.target.value)}
-                spellCheck={false}
-                autoComplete="off"
-                aria-invalid={rejected}
-                aria-describedby={message ? "query-msg" : undefined}
-              />
-              {message && (
-                <p className="error" id="query-msg" role="alert">
-                  {message}
-                </p>
-              )}
-              <div className="row" style={{ marginTop: 14 }}>
-                <button type="button" className="btn" onClick={run}>
-                  Approve and run
-                </button>
-                <button type="button" className="btn btn-ghost" onClick={reset}>
-                  Back
-                </button>
-                <span className={`badge${source !== "offline" ? " live" : ""}`}>
-                  {source !== "offline" && source !== null ? `${source} · temperature 0` : "no model used"}
-                </span>
-              </div>
-              <p className="hint">
-                Nothing has run yet. Running checks the syntax and that every predicate exists in
-                this program with the right number of arguments. If the translation is wrong, edit
-                it. Atoms are lowercase, variables uppercase.
-              </p>
-            </section>
-          )}
+        {phase === "results" && ran && summary && outcome && (
+          <>
+            <DecisionSummary
+              outcome={outcome}
+              decision={decision}
+              meta={{
+                query: ran.query,
+                execution: outcome === "incomplete" ? "Limit reached" : "Completed",
+                solutions: `${solutions.length}${truncated ? "+" : ""}`,
+                steps: String(stepsShown),
+                translation: source === "offline" || source === null ? "Offline" : sourceLabel,
+              }}
+              labels={solutionLabels}
+              index={index}
+              more={truncated}
+              onSelect={go}
+              onReset={reset}
+              onInspect={scrollToProof}
+            />
+            <Evidence summary={summary} nodes={nodes} onShow={showInProof} selectedId={selectedId} />
+            <ProofExplorer
+              key={`${runId}-${index}`}
+              root={tree}
+              selectedId={selectedId}
+              onSelect={setPicked}
+              answer={solutions[index]?.bindings ?? null}
+              source={def.source}
+              file={def.file}
+              clauses={programClauses}
+              proofIndex={index}
+              proofCount={solutions.length}
+              onProof={go}
+              kindNote={kindNote}
+              emptyMessage={
+                outcome === "incomplete"
+                  ? "The search stopped before any complete proof existed, so there is no proof to show."
+                  : "No trace was recorded for this query."
+              }
+            />
+          </>
+        )}
+      </main>
 
-          {phase === "results" && ran && summary && outcome && (
-            <>
-              <section className="panel">
-                <p className="eyebrow">Step 3 - the result</p>
-                {outcome === "proven" && (
-                  <Answer
-                    solutions={solutions}
-                    index={index}
-                    predicate={headPredicate}
-                    more={truncated}
-                    onPrev={() => go(Math.max(0, index - 1))}
-                    onNext={() => go(Math.min(solutions.length - 1, index + 1))}
-                  />
-                )}
-                {outcome === "not-proven" && (
-                  <>
-                    <div className="verdict failed">
-                      <span className="dot" />
-                      Not proven
-                    </div>
-                    <h2 className="answer-line">No derivation exists.</h2>
-                    <p className="answer-sub">
-                      The search finished. It found no proof, so the answer is no. The attempt stays
-                      on screen as the explanation.
-                    </p>
-                  </>
-                )}
-                {outcome === "incomplete" && (
-                  <>
-                    <div className="verdict stopped">
-                      <span className="dot" />
-                      Undecided
-                    </div>
-                    <h2 className="answer-line">The search hit its step limit.</h2>
-                    <p className="answer-sub">
-                      This is not a "no". The engine did not finish, so it has shown neither a proof
-                      nor that none exists.
-                    </p>
-                  </>
-                )}
-                <p className="ran-query">
-                  Query that ran: <code>{ran.query}</code>
-                </p>
-                <Summary summary={summary} onShow={showInProof} />
-                <div className="stats">
-                  <span>
-                    {stepsShown} {outcome === "not-proven" ? "trace" : "resolution"}{" "}
-                    {stepsShown === 1 ? "step" : "steps"}
-                  </span>
-                  <span>
-                    {solutions.length}
-                    {truncated ? "+" : ""} {solutions.length === 1 ? "solution" : "solutions"}
-                  </span>
-                  <span>depth-first · source order</span>
-                </div>
-                <div className="row" style={{ marginTop: 18 }}>
-                  <button type="button" className="btn btn-ghost" onClick={reset}>
-                    Ask another question
-                  </button>
-                </div>
-              </section>
+      <TrustBoundary noun={def.noun} onAbout={() => setAboutOpen(true)} />
 
-              <section className="panel" id="proof" aria-label="Proof inspector">
-                <div className="program-head">
-                  <p className="eyebrow" style={{ margin: 0 }}>
-                    Step 4 - the proof inspector
-                  </p>
-                  <span className="badge">click any node</span>
-                </div>
-                {tree ? (
-                  <Tree node={tree} selected={selected} onSelect={handleSelect} openIds={openIds} />
-                ) : (
-                  <p className="hint">
-                    {outcome === "incomplete"
-                      ? "The search stopped before any complete proof existed, so there is no proof to show."
-                      : "No trace was recorded for this query."}
-                  </p>
-                )}
-                {selected && (
-                  <div style={{ marginTop: 16 }}>
-                    <p className="eyebrow" style={{ marginBottom: 6 }}>
-                      What this step did
-                    </p>
-                    <p className="step-explain">{explainStep(selected)}</p>
-                    <p className="eyebrow" style={{ marginBottom: 6 }}>
-                      {selected.clause
-                        ? `Clause in ${def.file}, ${
-                            highlight && highlight.end > highlight.start
-                              ? `lines ${highlight.start}-${highlight.end}`
-                              : `line ${selected.sourceLine}`
-                          }`
-                        : "Source"}
-                    </p>
-                    <pre className="code">
-                      {clauseText ??
-                        "No clause: this step is the query itself or a built-in predicate."}
-                    </pre>
-                  </div>
-                )}
-              </section>
-            </>
-          )}
-        </div>
-        <aside>
-          <Program source={def.source} noun={def.noun} highlight={highlight} file={def.file} />
-        </aside>
-      </div>
-
-      <section className="trust" aria-label="What the model does and does not do">
-        <h3>The trust boundary</h3>
-        <ul>
-          <li>
-            <b>The model</b> reads your question and the program text, and writes one query. It
-            never sees the solver&rsquo;s answer and cannot run anything.
-          </li>
-          <li>
-            <b>You</b> read the query, edit it if it is wrong, and approve it.
-          </li>
-          <li>
-            <b>The engine</b> checks the query against the program, runs it locally in your
-            browser, and returns every solution or a failure trace.
-          </li>
-          <li>
-            <b>The proof</b> is the engine&rsquo;s own record of that run. No model writes it.
-          </li>
-        </ul>
-        <p className="hint">
-          AUGUR does not check that the facts and rules in {def.noun} are true or legally valid. It
-          shows what follows from them.
-        </p>
-      </section>
-
-      <section className="story">
-        <div>
-          <h3>Why Prolog</h3>
-          <p>
-            In 1982 Japan launched the Fifth Generation project, a ten-year national bet that logic
-            programming would become the foundation of computing. Prolog was its language. The
-            project wound down in 1992.
-          </p>
-          <p>
-            The idea was not wrong. The interface was. To ask Prolog anything, you had to already
-            know Prolog.
-          </p>
-        </div>
-        <div>
-          <h3>What changed</h3>
-          <p>
-            A language model can now turn a question into a query. AUGUR keeps the part a model
-            cannot give you, a deterministic proof you can inspect line by line.
-          </p>
-          <p>
-            <span className="accent">The model proposes. The solver proves.</span> Nothing runs
-            until you see the query, and every answer traces back to a clause in {def.noun}.
-          </p>
-        </div>
-      </section>
       <footer>
         <span>AUGUR · Kiroween 2026 · Resurrection</span>
         <span>Unification · SLD resolution · no Prolog library</span>
       </footer>
+
+      <RulebookViewer def={def} clauses={programClauses} open={rulebookOpen} onClose={() => setRulebookOpen(false)} />
+      <About open={aboutOpen} onClose={() => setAboutOpen(false)} />
     </div>
   );
-}
-
-function proven(o: string | null): boolean {
-  return o === "proven";
-}
-
-function countSteps(root: TraceNode): number {
-  let n = 0;
-  const walk = (node: TraceNode) => {
-    if (node.id >= 0) n++;
-    node.children.forEach(walk);
-  };
-  walk(root);
-  return n;
-}
-
-function predicateOf(goals: Term[]): string | null {
-  const first = goals[0];
-  if (!first) return null;
-  return first.kind === "compound" ? first.name : first.kind === "atom" ? first.name : null;
 }

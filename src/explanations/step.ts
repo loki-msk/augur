@@ -28,29 +28,44 @@ function shiftVars(term: Term, offset: number): Term {
   return term;
 }
 
-function bindings(goal: Term, clauseHead: Term): string {
+export type Binding = { name: string; value: string };
+
+function bindingPairs(goal: Term, clauseHead: Term): Binding[] {
   // The goal comes from the query and the head from the stored clause, so both
   // may use the same ids. Move the clause out of the goal's id range, the same
   // way the resolver renames a clause apart before it tries it.
   const head = shiftVars(clauseHead, maxVarId(goal) + 1);
   const subst = unify(goal, head, new Map());
-  if (subst === null) return "";
+  if (subst === null) return [];
 
   const vars: Term[] = [];
   collectVars(goal, vars);
   collectVars(head, vars);
 
   const seen = new Set<string>();
-  const parts: string[] = [];
+  const pairs: Binding[] = [];
   for (const v of vars) {
     if (v.kind !== "var") continue;
     const value = applySubst(v, subst);
     if (value.kind === "var") continue;
     if (seen.has(v.name)) continue;
     seen.add(v.name);
-    parts.push(`${v.name} = ${displayTerm(value)}`);
+    pairs.push({ name: v.name, value: displayTerm(value) });
   }
-  return parts.join(", ");
+  return pairs;
+}
+
+function bindings(goal: Term, clauseHead: Term): string {
+  return bindingPairs(goal, clauseHead)
+    .map(b => `${b.name} = ${b.value}`)
+    .join(", ");
+}
+
+// The variable bindings the selected step established, as structured pairs. This
+// is the same unification explainStep reports in words. Failed steps bind nothing.
+export function nodeBindings(node: TraceNode): Binding[] {
+  if (node.clause === null || node.result === "fail") return [];
+  return bindingPairs(node.goal, node.clause.head);
 }
 
 // A deterministic, engine-derived sentence for the selected node. It never

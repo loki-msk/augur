@@ -45,7 +45,8 @@ export function useLlmConfig(): LlmState {
       /* storage unavailable: settings last until reload */
     }
   };
-  const envKey = import.meta.env.VITE_GEMINI_KEY as string | undefined;
+  // Dev server only: a VITE_* value is inlined into any production bundle.
+  const envKey = import.meta.env.DEV ? (import.meta.env.VITE_GEMINI_KEY as string | undefined) : undefined;
   const savedUsable =
     saved.id === "custom" ? validateBaseUrl(saved.baseUrl) === null : saved.apiKey.trim() !== "";
   const config: ProviderConfig | undefined = savedUsable
@@ -77,104 +78,119 @@ export function KeyBox({ llm }: { llm: LlmState }) {
   const active = config !== undefined;
 
   return (
-    <details className="keybox">
-      <summary className="keybox-head">
-        <strong>
-          {active
-            ? `Live translation on (${providerInfo(config.id).label})`
-            : "Want live AI translation? Use your own model key."}
-        </strong>
-        <span className="keybox-opt">{active ? "Active" : "Optional"}</span>
+    <details className="settings">
+      <summary className="settings-bar">
+        <span className="settings-title">
+          Live AI translation <span className="dim">&middot; Optional</span>
+        </span>
+        <span className={`mode${active ? " live" : ""}`}>
+          <span className="mode-dot" aria-hidden="true" />
+          {active ? `Live AI translation \u00b7 ${providerInfo(config.id).label}` : "Offline translation"}
+        </span>
+        <span className="settings-caret" aria-hidden="true" />
       </summary>
-      <p>
-        The demo works without a key, using prepared translations for the example questions. A
-        key lets a model translate any question you type. Pick any provider you already use.
-      </p>
-      <div className="row">
-        <select
-          aria-label="Model provider"
-          value={saved.id}
-          onChange={e => update({ id: e.target.value as ProviderId })}
-        >
-          {PROVIDERS.map(p => (
-            <option key={p.id} value={p.id}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-        <input
-          type="password"
-          aria-label={`${info.label} API key`}
-          placeholder={info.keyRequired ? `Paste a ${info.label} API key` : "API key (if your endpoint needs one)"}
-          value={saved.apiKey}
-          onChange={e => update({ apiKey: e.target.value })}
-          autoComplete="off"
-          spellCheck={false}
-          style={{ flex: 1, minWidth: 200 }}
-        />
-      </div>
-      {saved.id === "custom" && (
-        <div className="row" style={{ marginTop: 8 }}>
-          <input
-            aria-label="Endpoint base URL"
-            placeholder="https://openrouter.ai/api/v1  or  http://localhost:11434/v1"
-            value={saved.baseUrl}
-            onChange={e => update({ baseUrl: e.target.value })}
-            onBlur={() => setTouched(true)}
-            autoComplete="off"
-            spellCheck={false}
-            style={{ flex: 1, minWidth: 200 }}
-          />
+      <div className="settings-body">
+        <p className="hint first">
+          AUGUR works without a key, using prepared translations for the example questions. Add a
+          key and a model translates any question you type. You still review the query before it runs.
+        </p>
+        <div className="field-row">
+          <div className="field">
+            <label htmlFor="llm-provider">Provider</label>
+            <select
+              id="llm-provider"
+              value={saved.id}
+              onChange={e => update({ id: e.target.value as ProviderId })}
+            >
+              {PROVIDERS.map(p => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field grow">
+            <label htmlFor="llm-key">API key</label>
+            <input
+              id="llm-key"
+              type="password"
+              placeholder={info.keyRequired ? `Paste a ${info.label} API key` : "API key (if your endpoint needs one)"}
+              value={saved.apiKey}
+              onChange={e => update({ apiKey: e.target.value })}
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </div>
         </div>
-      )}
-      <div className="row" style={{ marginTop: 8 }}>
-        <input
-          aria-label="Model name"
-          placeholder={info.defaultModel ? `Model (default ${info.defaultModel})` : "Model name"}
-          value={saved.model}
-          onChange={e => update({ model: e.target.value })}
-          autoComplete="off"
-          spellCheck={false}
-          style={{ flex: 1, minWidth: 200 }}
-        />
-        {(saved.apiKey || saved.baseUrl) && (
-          <button type="button" className="chip" onClick={clear}>
-            Remove key
-          </button>
+        {saved.id === "custom" && (
+          <div className="field">
+            <label htmlFor="llm-url">Endpoint base URL</label>
+            <input
+              id="llm-url"
+              placeholder="https://openrouter.ai/api/v1  or  http://localhost:11434/v1"
+              value={saved.baseUrl}
+              onChange={e => update({ baseUrl: e.target.value })}
+              onBlur={() => setTouched(true)}
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </div>
         )}
-      </div>
-      {urlError && <p className="error">{urlError}</p>}
-      <ul className="keybox-safe">
-        <li>
-          <b>Stays in this tab.</b> Held in session storage and gone when you close it. It is
-          never written to a server or to the page URL.
-        </li>
-        <li>
-          <b>Goes to {host} only.</b> AUGUR has no backend. The only request your key appears in
-          is the one to that host. Check it yourself in DevTools, Network tab.
-        </li>
-        <li>
-          <b>Open source.</b>{" "}
-          <a href={`${REPO}/providers.ts`} target="_blank" rel="noreferrer">
-            Read the provider code
-          </a>
-          . Two small files use the key: providers.ts and toQuery.ts.
-        </li>
-        <li>
-          <b>Keep it low-risk.</b> Use a throwaway key with a spending limit, and delete it
-          afterwards.
-          {info.keyUrl && (
-            <>
-              {" "}
-              Get one at{" "}
-              <a href={info.keyUrl} target="_blank" rel="noreferrer">
-                {new URL(info.keyUrl).host}
-              </a>
-              .
-            </>
+        <div className="field-row">
+          <div className="field grow">
+            <label htmlFor="llm-model">Model</label>
+            <input
+              id="llm-model"
+              placeholder={info.defaultModel ? `Default: ${info.defaultModel}` : "Model name"}
+              value={saved.model}
+              onChange={e => update({ model: e.target.value })}
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </div>
+          {(saved.apiKey || saved.baseUrl) && (
+            <button type="button" className="btn btn-quiet" onClick={clear}>
+              Remove key
+            </button>
           )}
-        </li>
-      </ul>
+        </div>
+        {urlError && (
+          <p className="error" role="alert">
+            {urlError}
+          </p>
+        )}
+        <ul className="safe-list">
+          <li>
+            <b>Stays in this tab.</b> Held in session storage and gone when you close it. It is
+            never written to a server or to the page URL.
+          </li>
+          <li>
+            <b>Goes to {host} only.</b> AUGUR has no backend. The only request your key appears in
+            is the one to that host. Check it yourself in DevTools, Network tab.
+          </li>
+          <li>
+            <b>Open source.</b>{" "}
+            <a href={`${REPO}/providers.ts`} target="_blank" rel="noreferrer">
+              Read the provider code
+            </a>
+            . Two small files use the key: providers.ts and toQuery.ts.
+          </li>
+          <li>
+            <b>Keep it low-risk.</b> Use a throwaway key with a spending limit, and delete it
+            afterwards.
+            {info.keyUrl && (
+              <>
+                {" "}
+                Get one at{" "}
+                <a href={info.keyUrl} target="_blank" rel="noreferrer">
+                  {new URL(info.keyUrl).host}
+                </a>
+                .
+              </>
+            )}
+          </li>
+        </ul>
+      </div>
     </details>
   );
 }

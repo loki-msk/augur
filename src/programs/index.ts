@@ -6,6 +6,8 @@ import type { Profile } from "../translator/toQuery.js";
 export type ProgramDef = {
   id: "estate" | "benefits";
   label: string;
+  // One line for the program selector.
+  description: string;
   source: string;
   heading: string;
   // What the source is called in the UI: "the will", "the rule".
@@ -44,6 +46,7 @@ export const PROGRAMS: ProgramDef[] = [
   {
     id: "estate",
     label: "Estate",
+    description: "Who inherits from Mary's will.",
     source: estateSource,
     heading: "Ask about Mary's estate.",
     noun: "the will",
@@ -68,6 +71,7 @@ export const PROGRAMS: ProgramDef[] = [
   {
     id: "benefits",
     label: "Benefits",
+    description: "Who qualifies for housing benefit.",
     source: benefitsSource,
     heading: "Ask about housing-benefit eligibility.",
     noun: "the rule",
