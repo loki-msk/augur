@@ -1,0 +1,29 @@
+[
+  {
+    "query": "heir(X, Y)",
+    "solutions": [
+      {
+        "X": "john",
+        "Y": "surviving_child"
+      },
+      {
+        "X": "robert",
+        "Y": "surviving_child"
+      },
+      {
+        "X": "emma",
+        "Y": "share_of_predeceased_child"
+      }
+    ]
+  },
+  {
+    "query": "heir(john, surviving_child)",
+    "solutions": [
+      {}
+    ]
+  },
+  {
+    "query": "heir(susan, surviving_child)",
+    "solutions": []
+  }
+]
