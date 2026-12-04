@@ -249,9 +249,9 @@ State machine states: `idle | translating | confirming | running | results | lim
 
 Behaviour:
 - Loads `fixtures/estate.pl` via `import estateSource from "../../fixtures/estate.pl?raw"`.
-- In `idle`, shows a text area for the question and a Submit button. If
-  `VITE_TRANSLATE_KEY` is set, Submit triggers `translateToQuery`; otherwise
-  transitions directly to `confirming` with an empty query field (req 6.4).
+- In `idle`, shows a text area for the question and a Submit button. Submit
+  triggers `translateToQuery`, which calls Gemini when `VITE_GEMINI_KEY` is set
+  and otherwise returns a prepared query for the demo questions (req 6.4).
 - In `translating`, shows a spinner.
 - In `confirming`, shows the generated (or empty) query in an editable field
   with a Run button (req 6.1, 6.3). Parses on Run; if parse fails, shows the

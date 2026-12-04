@@ -301,9 +301,10 @@ Three property checks:
 vite build  →  dist/   (static, no env vars required for core demo)
 ```
 
-The translator key is read from `import.meta.env.VITE_TRANSLATE_KEY` at
-runtime. If the variable is absent or empty, the UI skips the translate step
-and shows the manual query input. The build does not fail without the key.
+The translator key is read from `import.meta.env.VITE_GEMINI_KEY` at build
+time. If the variable is absent or empty, `translateToQuery` returns a prepared
+query for the demo questions instead of calling the model. The build does not
+fail without the key.
 
 GitHub Pages deployment: `.github/workflows/deploy.yml` runs the tests and
 `vite build` on each push to `main` and publishes `dist/`. No serverless functions
