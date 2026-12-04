@@ -24,7 +24,7 @@ Three rules that must hold at all times:
 
 1. `engine/` imports nothing from `ui/` and nothing from `translator/`.
 2. `engine/` contains no network calls, no randomness, no `Date.now()`.
-3. `translator/` output is always displayed before `engine/` executes it.
+3. `translator/` output is always displayed before `engine/` executes it, and reaches the solver only through `ui/runQuery.ts`.
 
 ## Data model
 
@@ -44,13 +44,15 @@ type Clause = {
 type Substitution = Map<number, Term>;
 
 type Step = {
+  id: number;             // unique within one solve
+  parent: number | null;  // the step whose clause body held this goal
   depth: number;
   goal: Term;
   clause: Clause | null;
   result: "match" | "fail" | "builtin";
 };
 
-type Solution = { bindings: Record<string, string>; steps: Step[] };
+type Solution = { bindings: Record<string, string>; proved: Term[]; steps: Step[] };
 ```
 
 ## Invariants
@@ -64,18 +66,17 @@ type Solution = { bindings: Record<string, string>; steps: Step[] };
 
 ## Performance
 
-- Demo program: 16 clauses, under 50 ms per query.
+- Bundled programs: 16 and 12 clauses, a few milliseconds per query.
 - UI must render a tree of 200 nodes without jank.
 - No animation longer than 200 ms.
 
 ## Testing
 
 - Vitest for unit tests.
-- fast-check for the six property tests: four on unification, two on resolution (determinism and boundedness).
-- One fixture program checked into `fixtures/` and used by both tests and the demo.
+- fast-check properties on unification, resolution, the persistent substitution and trace provenance.
+- Fixture programs in `fixtures/` are used by both tests and the demo.
 
 ## Deployment
 
 Static build, published to GitHub Pages by `.github/workflows/deploy.yml`. One URL.
-No environment variables are required for the core demo. The translator reads
-`VITE_GEMINI_KEY` at build time and falls back to prepared queries if it is unset.
+No environment variables are required. The visitor's own key lives in session storage. `VITE_GEMINI_KEY` is a local-development convenience only and must not be set for a deployed build.

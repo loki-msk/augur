@@ -101,3 +101,13 @@ Property sketch, to be written as executable tests by the agent:
 2. For any term `a`, `unify(a, a)` succeeds with an empty substitution and leaves `a` unchanged.
 3. For any program and query, two consecutive runs produce byte-identical solution lists.
 4. For any program and query, either a solution or a limit is reported within `maxSteps` steps; the solver never fails to return.
+
+## 8. Outcomes, provenance and explanations (added in the improvement pass)
+**8.1** WHEN the search ends because every alternative is exhausted and no solution exists, THE SYSTEM SHALL report a logical failure together with the dead ends it reached.
+**8.2** WHEN the search ends because `maxSteps` was reached, THE SYSTEM SHALL report an incomplete execution, SHALL keep any solutions already found, and SHALL NOT report it as a logical failure.
+**8.3** WHEN the search ends because `maxSolutions` was reached while alternatives remained, THE SYSTEM SHALL mark the result as truncated.
+**8.4** THE SYSTEM SHALL give every step an id unique within one solve and the id of the step whose clause body contained its goal, and SHALL build the proof tree from those links.
+**8.5** THE SYSTEM SHALL retain the first and last source line of every clause.
+**8.6** THE SYSTEM SHALL derive every decision summary from the solver result alone, SHALL NOT call a model, and SHALL label each statement as holding, failed, head mismatch, not reached, or stopped.
+**8.7** WHEN a question is outside what the selected program can answer, THE SYSTEM SHALL say so and SHALL NOT generate or run a query for a different question.
+**8.8** WHEN the query text changes, THE SYSTEM SHALL validate the current text again before any execution, and a rejected query SHALL NOT reach the solver.

@@ -4,9 +4,9 @@ AUGUR was built with **Kiro IDE**, using spec-driven development, steering docs,
 
 ## Kiro artifacts in this repo
 
-- `.kiro/specs/prolog-engine/requirements.md`: 36 numbered requirements in EARS form, plus four correctness targets.
+- `.kiro/specs/prolog-engine/requirements.md`: 36 numbered requirements in EARS form, plus four correctness targets (and, since the improvement pass, a section 8 on outcomes, provenance and explanations).
 - `.kiro/specs/prolog-engine/design.md`: the data model and the module design.
-- `.kiro/specs/prolog-engine/tasks.md`: 14 tasks, ordered engine first, each ending in a file that compiles.
+- `.kiro/specs/prolog-engine/tasks.md`: 14 tasks, ordered engine first, each ending in a file that compiles, and six more for the improvement pass.
 - `.kiro/steering/product.md`, `tech.md`, `structure.md`: the thesis, the stack and invariants, and the scope limits.
 - `.kiro/hooks/property-gate.json`: runs the property suite when a file under `src/engine/` is saved.
 - `.kiro/agents/adversary.json`: a read-only reviewer that tries to break the solver.
@@ -62,10 +62,24 @@ The fix had three parts. The resolver records each failed clause attempt before 
 
 `.kiro/agents/adversary.json` is a read-only reviewer with shell access limited to the test commands. Its job is to try to break the solver with queries the demo never uses: cyclic terms, repeated variables, arity mismatches, deeply nested compounds, and programs that recurse forever. It cannot edit files, so it cannot "fix" a failing property by weakening it.
 
+## The improvement pass
+
+After the first build, a second Kiro session audited the project against the running app and fixed what it found. The spec, steering and tests were the control surface: requirements 8.1 to 8.8 were appended to the same spec, tasks 15 to 20 to its task list, and the steering docs were brought up to date. Each item below was found by running something, not by reading.
+
+| Problem | How it was found | Change | Verification |
+|---|---|---|---|
+| The offline translator turned "How much tax does Noah need to pay?" into `heir(noah, Basis)`, answering a different question | Playwright typed the question; the query box held `heir(noah, Basis)` | Each program has an out-of-scope pattern, checked before the prepared translation | `tests/scope.test.ts` (refusals) and a check that every example question still translates |
+| Hitting `maxSteps` threw away solutions already found, and the 50-solution cap was silent | Reading `resolve.ts` against requirement 5.3 | `limit` keeps partial solutions; `truncated` flags the cap; the UI shows "Undecided", not "no" | `tests/summary.test.ts` |
+| A 10,000-step left-recursive query took 2.5 s and a 100,000-step one exhausted the heap | A probe script timed it | Persistent substitution layers and a linked trace path | Golden, determinism and property suites unchanged; new property compares the layers with a plain `Map`; timings in `docs/SECURITY.md` |
+| A reply from a slow provider could land after the user switched program | Reading `App.tsx` | Requests carry an `AbortSignal`, with a 20 s timeout | `tests/scope.test.ts` (cancellation) |
+| The Gemini key travelled in the URL | Reading `providers.ts` | `x-goog-api-key` header | `tests/scope.test.ts`. **Not checked against the live API.** |
+| The tree was rebuilt by nesting on depth, and only a rule's first line was highlighted | Reading `trace.ts`, then the screenshot | Step ids and parents, clause end line | Parent-before-child property; `summary.test.ts` |
+
+What this does not claim: no part of the improvement pass used a Kiro feature that the first build did not already use. The spec and steering were edited, the existing hook still guards `src/engine/`, and the adversary agent file is unchanged. The adversary agent was not re-run in this pass. The property gate hook fired on edits to `src/engine/` only if Kiro IDE was running it; the suite itself was run by hand after every engine change.
+
 ## What I would do next
 
-With more time and credits I would add a cut-free negation-as-failure layer, then a second fixture (a benefits rule, not a will) to prove the engine is general. 
-
+A user-supplied program with validation, a Web Worker when programs stop being bundled, and negation as failure. The benefits fixture, which an earlier version of this section listed as future work, now exists.
 ## Not used
 
 - **MCP servers.** Nothing in the build needed an external tool. The engine is local and the translator is one `fetch` call, so an MCP server would only have added a dependency. The adversary agent sets `includeMcpJson` to false for the same reason.
@@ -75,4 +89,4 @@ With more time and credits I would add a cut-free negation-as-failure layer, the
 
 ## Honest limits
 
-The translator is a single model call with a strict prompt and `temperature: 0`; it is not an agent. The demo program is fixed and read-only. The engine has no cuts, no negation, and no arithmetic beyond comparison. Those are scope decisions written into the spec, and the UI does not pretend otherwise.
+The translator is a single model call with a strict prompt and `temperature: 0`; it is not an agent. The two demo programs are fixed and read-only. The engine has no cuts, no negation, and no arithmetic beyond comparison. The decision summary is deterministic code, not a model. Those are scope decisions written into the spec, and the UI does not pretend otherwise.

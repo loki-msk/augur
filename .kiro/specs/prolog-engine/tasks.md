@@ -293,3 +293,12 @@ Acceptance: `npm test` exits 0 for all test files.
 
 
 
+
+## Addendum: improvement pass
+Tasks 15 to 20 were added after the first submission build. Each ended with the suite green.
+- ~~Task 15 - persistent substitution, linked trace path, explicit outcomes (8.1 to 8.3)~~ ✅
+- ~~Task 16 - step ids, parent links, clause end line (8.4, 8.5)~~ ✅
+- ~~Task 17 - `src/explanations/` decision summary with per-statement status (8.6)~~ ✅
+- ~~Task 18 - out-of-scope refusal and program scope metadata (8.7)~~ ✅
+- ~~Task 19 - `src/ui/runQuery.ts` as the only path from query text to the solver (8.8)~~ ✅
+- ~~Task 20 - trust-boundary status strip, summary view, proof inspector links~~ ✅

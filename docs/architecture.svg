@@ -1,66 +1,60 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="460" viewBox="0 0 1200 460" role="img" aria-labelledby="t d">
-  <title id="t">The model proposes. The solver proves.</title>
-  <desc id="d">A question goes to a model that writes one query. The user approves the query. A deterministic engine with no network, clock or randomness produces the answer and proof. The model never sees the answer.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-labelledby="t d">
+  <title id="t">AI translates. Logic decides. You inspect the proof.</title>
+  <desc id="d">Zone A, probabilistic: a plain-English question goes to a language model that writes one query. Zone B, deterministic: the human approves the query, validation checks syntax and predicates, the logic engine runs unification and SLD resolution, and produces either a proof or a failure trace, which becomes an explained result. The model does not take part in execution and never sees the result.</desc>
   <defs>
-    <marker id="gold" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
       <path d="M0,0 L10,5 L0,10 z" fill="#d9a94c"/>
     </marker>
-    <marker id="mute" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
-      <path d="M0,0 L10,5 L0,10 z" fill="#9b9284"/>
-    </marker>
   </defs>
-  <rect width="1200" height="460" fill="#0b0a09"/>
-  <text x="600" y="52" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="26" letter-spacing="3" fill="#eae3d5">THE MODEL PROPOSES. THE SOLVER PROVES.</text>
-
+  <rect width="1200" height="520" fill="#0b0a09"/>
   <g font-family="ui-monospace, Menlo, Consolas, 'Courier New', monospace" text-anchor="middle">
-    <!-- trust boundary around the engine -->
-    <rect x="722" y="114" width="216" height="154" rx="10" fill="none" stroke="#d9a94c" stroke-width="1.5" stroke-dasharray="7 5"/>
-    <text x="830" y="100" font-size="12" letter-spacing="1" fill="#d9a94c">TRUST BOUNDARY: no network, no clock, no randomness</text>
+    <!-- Zone A -->
+    <rect x="30" y="40" width="300" height="360" rx="12" fill="none" stroke="#9b9284" stroke-width="1.5" stroke-dasharray="8 6"/>
+    <text x="180" y="68" font-size="13" letter-spacing="2" fill="#9b9284">ZONE A: PROBABILISTIC</text>
+    <rect x="60" y="100" width="240" height="90" rx="8" fill="#14120f" stroke="#3a352c"/>
+    <text x="180" y="132" font-size="14" font-weight="700" letter-spacing="2" fill="#d9a94c">QUESTION</text>
+    <text x="180" y="160" font-size="12" fill="#eae3d5">plain English</text>
+    <rect x="60" y="250" width="240" height="110" rx="8" fill="#14120f" stroke="#3a352c"/>
+    <text x="180" y="282" font-size="14" font-weight="700" letter-spacing="2" fill="#d9a94c">AI TRANSLATION</text>
+    <text x="180" y="310" font-size="12" fill="#eae3d5">writes one query</text>
+    <text x="180" y="330" font-size="12" fill="#9b9284">temperature 0, or offline</text>
 
-    <!-- 1 question -->
-    <rect x="50" y="134" width="180" height="114" rx="8" fill="#14120f" stroke="#3a352c"/>
-    <text x="140" y="166" font-size="15" font-weight="700" letter-spacing="2" fill="#d9a94c">QUESTION</text>
-    <text x="140" y="204" font-size="13" fill="#eae3d5">plain English</text>
-
-    <!-- 2 model -->
-    <rect x="280" y="134" width="180" height="114" rx="8" fill="#14120f" stroke="#3a352c"/>
-    <text x="370" y="166" font-size="15" font-weight="700" letter-spacing="2" fill="#d9a94c">MODEL</text>
-    <text x="370" y="200" font-size="13" fill="#eae3d5">one query,</text>
-    <text x="370" y="220" font-size="13" fill="#9b9284">temperature 0</text>
-
-    <!-- 3 query -->
-    <rect x="510" y="134" width="180" height="114" rx="8" fill="#14120f" stroke="#3a352c"/>
-    <text x="600" y="166" font-size="15" font-weight="700" letter-spacing="2" fill="#d9a94c">QUERY</text>
-    <text x="600" y="200" font-size="13" fill="#eae3d5">you approve it,</text>
-    <text x="600" y="220" font-size="13" fill="#9b9284">nothing has run</text>
-
-    <!-- 4 engine -->
-    <rect x="740" y="134" width="180" height="114" rx="8" fill="#14120f" stroke="#d9a94c"/>
-    <text x="830" y="160" font-size="15" font-weight="700" letter-spacing="2" fill="#d9a94c">DETERMINISTIC</text>
-    <text x="830" y="180" font-size="15" font-weight="700" letter-spacing="2" fill="#d9a94c">ENGINE</text>
-    <text x="830" y="216" font-size="13" fill="#eae3d5">unify, resolve, trace</text>
-
-    <!-- 5 answer -->
-    <rect x="970" y="134" width="180" height="114" rx="8" fill="#14120f" stroke="#3a352c"/>
-    <text x="1060" y="160" font-size="15" font-weight="700" letter-spacing="2" fill="#d9a94c">ANSWER + PROOF</text>
-    <text x="1060" y="200" font-size="13" fill="#eae3d5">every clause,</text>
-    <text x="1060" y="220" font-size="13" fill="#9b9284">every failed branch</text>
+    <!-- Zone B -->
+    <rect x="400" y="40" width="770" height="440" rx="12" fill="none" stroke="#d9a94c" stroke-width="1.5"/>
+    <text x="785" y="68" font-size="13" letter-spacing="2" fill="#d9a94c">ZONE B: DETERMINISTIC. NO MODEL INVOLVED. RUNS IN THE BROWSER.</text>
+    <rect x="430" y="100" width="170" height="90" rx="8" fill="#14120f" stroke="#3a352c"/>
+    <text x="515" y="132" font-size="14" font-weight="700" letter-spacing="2" fill="#d9a94c">HUMAN</text>
+    <text x="515" y="150" font-size="14" font-weight="700" letter-spacing="2" fill="#d9a94c">APPROVAL</text>
+    <text x="515" y="174" font-size="11" fill="#9b9284">review, edit, run</text>
+    <rect x="640" y="100" width="200" height="90" rx="8" fill="#14120f" stroke="#3a352c"/>
+    <text x="740" y="132" font-size="14" font-weight="700" letter-spacing="2" fill="#d9a94c">VALIDATION</text>
+    <text x="740" y="156" font-size="11" fill="#eae3d5">grammar, predicate,</text>
+    <text x="740" y="172" font-size="11" fill="#eae3d5">arity, built-ins</text>
+    <rect x="880" y="100" width="260" height="90" rx="8" fill="#14120f" stroke="#d9a94c"/>
+    <text x="1010" y="132" font-size="14" font-weight="700" letter-spacing="2" fill="#d9a94c">LOGIC ENGINE</text>
+    <text x="1010" y="156" font-size="11" fill="#eae3d5">unification + occurs check</text>
+    <text x="1010" y="172" font-size="11" fill="#eae3d5">SLD resolution, backtracking</text>
+    <rect x="640" y="250" width="200" height="90" rx="8" fill="#14120f" stroke="#8fc48a"/>
+    <text x="740" y="282" font-size="14" font-weight="700" letter-spacing="2" fill="#8fc48a">PROOF</text>
+    <text x="740" y="306" font-size="11" fill="#eae3d5">facts, rules, bindings,</text>
+    <text x="740" y="322" font-size="11" fill="#eae3d5">source lines</text>
+    <rect x="880" y="250" width="260" height="90" rx="8" fill="#14120f" stroke="#e0776b"/>
+    <text x="1010" y="282" font-size="14" font-weight="700" letter-spacing="2" fill="#e0776b">FAILURE TRACE</text>
+    <text x="1010" y="306" font-size="11" fill="#eae3d5">tried clauses, false comparisons,</text>
+    <text x="1010" y="322" font-size="11" fill="#eae3d5">or "step limit reached"</text>
+    <rect x="760" y="395" width="260" height="65" rx="8" fill="#14120f" stroke="#d9a94c"/>
+    <text x="890" y="422" font-size="14" font-weight="700" letter-spacing="2" fill="#d9a94c">EXPLAINED RESULT</text>
+    <text x="890" y="443" font-size="11" fill="#eae3d5">summary built from the trace only</text>
   </g>
-
-  <!-- gold arrows -->
   <g stroke="#d9a94c" stroke-width="2.5" fill="none">
-    <line x1="232" y1="191" x2="276" y2="191" marker-end="url(#gold)"/>
-    <line x1="462" y1="191" x2="506" y2="191" marker-end="url(#gold)"/>
-    <line x1="692" y1="191" x2="736" y2="191" marker-end="url(#gold)"/>
-    <line x1="922" y1="191" x2="966" y2="191" marker-end="url(#gold)"/>
+    <line x1="180" y1="192" x2="180" y2="246" marker-end="url(#a)"/>
+    <path d="M300 305 H350 V145 H426" marker-end="url(#a)"/>
+    <line x1="602" y1="145" x2="636" y2="145" marker-end="url(#a)"/>
+    <line x1="842" y1="145" x2="876" y2="145" marker-end="url(#a)"/>
+    <path d="M980 192 L760 246" marker-end="url(#a)"/>
+    <path d="M1040 192 L1040 246" marker-end="url(#a)"/>
+    <path d="M740 342 L850 391" marker-end="url(#a)"/>
+    <path d="M1010 342 L930 391" marker-end="url(#a)"/>
   </g>
-
-  <!-- the model never sees the answer -->
-  <path d="M370 250 V336 H1060 V252" fill="none" stroke="#9b9284" stroke-width="2" stroke-dasharray="8 6" marker-end="url(#mute)"/>
-  <circle cx="715" cy="336" r="17" fill="#0b0a09"/>
-  <g stroke="#e0776b" stroke-width="4.5" stroke-linecap="round">
-    <line x1="705" y1="326" x2="725" y2="346"/>
-    <line x1="725" y1="326" x2="705" y2="346"/>
-  </g>
-  <text x="715" y="384" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, 'Courier New', monospace" font-size="14" fill="#e0776b">the model never sees the answer</text>
+  <text x="180" y="505" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="12" fill="#e0776b">Nothing flows from Zone B back to the model.</text>
 </svg>
